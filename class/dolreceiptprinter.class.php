@@ -655,9 +655,24 @@ class dolReceiptPrinter extends Printer
 		$this->template = str_replace('{dol_value_mysoc_tva_intra}', $mysoc->tva_intra, $this->template);
 		$this->template = str_replace('{dol_value_mysoc_capital}', $mysoc->capital, $this->template);
 
-		$this->template = str_replace('{dol_value_vendor_firstname}', $user->firstname, $this->template);
-		$this->template = str_replace('{dol_value_vendor_lastname}', $user->lastname, $this->template);
-		$this->template = str_replace('{dol_value_vendor_mail}', $user->email, $this->template);
+		// Vendor = seller stamped on the invoice by the takeposfacade seller buttons
+		// (extrafield takeposfacade_seller) when present, else the logged-in user.
+		// Read only if the field exists: no code dependency on takeposfacade.
+		$vendor = $user;
+		if (!isset($object->array_options['options_takeposfacade_seller']) && !empty($object->id) && method_exists($object, 'fetch_optionals')) {
+			$object->fetch_optionals();
+		}
+		$sellerid = (int) ($object->array_options['options_takeposfacade_seller'] ?? 0);
+		if ($sellerid > 0) {
+			require_once DOL_DOCUMENT_ROOT.'/user/class/user.class.php';
+			$seller = new User($db);
+			if ($seller->fetch($sellerid) > 0) {
+				$vendor = $seller;
+			}
+		}
+		$this->template = str_replace('{dol_value_vendor_firstname}', $vendor->firstname, $this->template);
+		$this->template = str_replace('{dol_value_vendor_lastname}', $vendor->lastname, $this->template);
+		$this->template = str_replace('{dol_value_vendor_mail}', $vendor->email, $this->template);
 
 		// parse template
 		$this->template = str_replace("{", "<", $this->template);
