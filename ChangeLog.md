@@ -4,6 +4,7 @@
 
 - Free-price products: clicking a product whose price is 0 opens a popup asking the cashier for the price (per kg for a weighed product). The line is added at that price, weighed straight away if the product is sold by weight, and the customer display shows the typed price instead of 0.00. The module must be deactivated/reactivated once (new hook context).
 - Weighing scale: the "Weight" button on a selected line sends the scale the price of the line (typed or changed by hand) instead of the catalog price.
+- Receipt: the unit price column prints the price of the line (typed by hand, or changed) instead of the catalog price, which printed 0.00 for free-price products and nothing at all without multiprices.
 - Weighing scale: a zero or missing weight no longer deletes the selected line, and weighing errors are now shown to the cashier.
 
 ## 2.0

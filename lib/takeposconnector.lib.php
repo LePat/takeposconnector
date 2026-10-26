@@ -102,6 +102,25 @@ function takeposconnectorGetConf($name, $terminal = 0)
 }
 
 /**
+ * Unit price TTC of an invoice line, before discount: the price actually sold on that line
+ * (typed by hand or catalog), not the product's catalog price.
+ *
+ * subprice_ttc only holds the typed TTC price while the line was last saved in TTC mode
+ * (updateqty saves in HT mode and resets it to 0) and doesn't exist before v20, hence
+ * the fallback computed from subprice.
+ *
+ * @param 	FactureLigne 	$line 	Invoice line
+ * @return 	float|string 			Unit price TTC (price2num 'MU')
+ */
+function takeposconnectorLineUnitPriceTtc($line)
+{
+	if (!empty($line->subprice_ttc) && (float) $line->subprice_ttc != 0) {
+		return price2num($line->subprice_ttc, 'MU');
+	}
+	return price2num((float) $line->subprice * (1 + (float) $line->tva_tx / 100), 'MU');
+}
+
+/**
  * Build the product data sent back to TakePOS's WeighingScale() (protocol diag06) for an
  * invoice line: fk_unit tells it whether to weigh, and the price is the unit price per kg
  * sent to the scale before weighing.
@@ -112,10 +131,6 @@ function takeposconnectorGetConf($name, $terminal = 0)
  * price field is overwritten with the line price. Discount is left out: the scale shows
  * the gross price, TakePOS applies remise_percent afterwards.
  *
- * subprice_ttc only holds the typed TTC price while the line was last saved in TTC mode
- * (updateqty saves in HT mode and resets it to 0) and doesn't exist before v20, hence
- * the fallback computed from subprice.
- *
  * Only the fields consumed by the scale JS are returned: the full Product object also
  * carries cost prices, margins, accountancy codes, supplier data, etc.
  *
@@ -125,11 +140,7 @@ function takeposconnectorGetConf($name, $terminal = 0)
  */
 function takeposconnectorScaleProductOfLine($line, $product)
 {
-	if (!empty($line->subprice_ttc) && (float) $line->subprice_ttc != 0) {
-		$priceTtc = price2num($line->subprice_ttc, 'MU');
-	} else {
-		$priceTtc = price2num((float) $line->subprice * (1 + (float) $line->tva_tx / 100), 'MU');
-	}
+	$priceTtc = takeposconnectorLineUnitPriceTtc($line);
 
 	$multipricesTtc = array(1 => $priceTtc);
 	foreach (array_keys((array) $product->multiprices_ttc) as $level) {

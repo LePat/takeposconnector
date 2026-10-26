@@ -755,7 +755,10 @@ class dolReceiptPrinter extends Printer
 								$line->fetch_product();
 								$strProductLabel = $this->mbStrPad($line->product_label, $lineDescMaxLength, ' ', STR_PAD_RIGHT);
 								$strQty = $this->mbStrPad($line->qty, 4, ' ', STR_PAD_LEFT);
-								$strUnitPrice = $this->mbStrPad(price($line->product->multiprices_ttc[$customer->price_level]), 8, ' ', STR_PAD_LEFT);
+								// Prix de la ligne, pas le prix catalogue : un prix saisi à la main (produit à prix
+								// libre, prix modifié) imprimait 0,00 ou l'ancien prix, et sans Multiprix
+								// multiprices_ttc est vide, donc PU toujours vide.
+								$strUnitPrice = $this->mbStrPad(price(takeposconnectorLineUnitPriceTtc($line)), 8, ' ', STR_PAD_LEFT);
 								$strPrice = $this->mbStrPad(price($line->total_ttc), 8, ' ', STR_PAD_LEFT);
 								$strTax = $this->mbStrPad($tva_map[$line->tva_tx], 3, ' ', STR_PAD_LEFT);
 								$spacestoadd = $nbcharactbyline - mb_strlen($strProductLabel, 'UTF-8') - mb_strlen($strQty, 'UTF-8') - mb_strlen($strUnitPrice, 'UTF-8') - mb_strlen($strPrice, 'UTF-8') - mb_strlen($strTax, 'UTF-8') - 1 ;
