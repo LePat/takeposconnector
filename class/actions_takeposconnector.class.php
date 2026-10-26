@@ -115,12 +115,13 @@ class ActionsTakeposConnector extends CommonHookActions
 	 * @param  CommonObject   $object       Invoice
 	 * @param  string         $action       Current action
 	 * @param  HookManager    $hookmanager  Hook manager
-	 * @return int                          0 = add the line (with resArray), 1 = don't add it
+	 * @return int                          0 = add the line (with ->results), 1 = don't add it
 	 */
 	public function completeTakePosAddLine($parameters, &$object, &$action, $hookmanager)
 	{
 		global $langs, $user;
 
+		$this->results = array();
 		$typedPrice = GETPOST('tpcprice', 'alpha');
 		if ($typedPrice === '') {
 			return 0;
@@ -150,7 +151,8 @@ class ActionsTakeposConnector extends CommonHookActions
 
 		$line['price'] = $priceHt;
 		$line['price_ttc'] = $priceTtc;
-		$this->resArray = $line;
+		// HookManager hands ->results (not ->resArray) back to invoice.php as $hookmanager->resArray
+		$this->results = $line;
 		return 0;
 	}
 

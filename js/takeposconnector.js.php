@@ -746,12 +746,14 @@ function tpcDemanderPrixLibre(idproduit, libelle, pese) {
 
 	var saisie = '';
 	var touches = ['7', '8', '9', '4', '5', '6', '1', '2', '3', TPC_SEP_DECIMAL, '0', '←'];
+	// Contenu complet dès la construction (libellé, saisie) : colorbox calcule la hauteur de la
+	// popup à l'ouverture, un texte ajouté après coup repoussait les boutons hors du cadre.
 	var html = '<div class="tpc-prixlibre">'
-		+ '<div class="tpc-prixlibre-libelle"></div>'
+		+ '<div class="tpc-prixlibre-libelle">' + $('<div>').text(libelle).html() + '</div>'
 		+ '<div class="tpc-prixlibre-consigne">' + (pese
 			? <?php echo json_encode(dol_escape_htmltag($langs->transnoentitiesnoconv('TPCFreePricePerKg'))); ?>
 			: <?php echo json_encode(dol_escape_htmltag($langs->transnoentitiesnoconv('TPCFreePricePerUnit'))); ?>) + '</div>'
-		+ '<div class="tpc-prixlibre-saisie"></div>'
+		+ '<div class="tpc-prixlibre-saisie">0 ' + TPC_DEVISE + '</div>'
 		+ '<div class="tpc-prixlibre-pave">';
 	touches.forEach(function (touche) {
 		html += '<button type="button" class="tpc-prixlibre-touche" data-touche="' + touche + '">' + touche + '</button>';
@@ -813,11 +815,12 @@ function tpcDemanderPrixLibre(idproduit, libelle, pese) {
 		html: html,
 		width: '360px',
 		maxWidth: '95%',
+		maxHeight: '95%',
 		transition: 'none',
 		fadeOut: 0,
 		onComplete: function () {
-			$('.tpc-prixlibre-libelle').text(libelle);
-			afficher();
+			// Les styles TakePOS (boutons, polices) peuvent encore changer la taille : recalcul.
+			$.colorbox.resize();
 			$('.tpc-prixlibre-touche').on('click', function () { taper($(this).data('touche').toString()); });
 			$('.tpc-prixlibre-valider').on('click', valider);
 			$('.tpc-prixlibre-annuler').on('click', fermer);
