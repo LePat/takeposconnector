@@ -107,7 +107,7 @@ function takeposconnectorGetConf($name, $terminal = 0)
  * sent to the scale before weighing.
  *
  * The price is the one of the LINE, not the catalog one: a generic weighed product
- * ("Légumes pesés" at 0 €) gets its price typed by the cashier on the line, then the
+ * (weighed vegetables at 0) gets its price typed by the cashier on the line, then the
  * "Poids" button weighs it. Core reads multiprices_ttc[1] (hardcoded level), so every
  * price field is overwritten with the line price. Discount is left out: the scale shows
  * the gross price, TakePOS applies remise_percent afterwards.

@@ -104,7 +104,7 @@ if (empty($refer) || preg_match('/compta\/facture\/card.php/', $refer)) {
 
 global $conf, $langs;
 
-$langs->load('takeposconnector@takeposconnector');
+$langs->loadLangs(array('main', 'takeposconnector@takeposconnector'));
 
 dol_include_once('/takeposconnector/lib/takeposconnector.lib.php');
 
@@ -472,17 +472,18 @@ function WebSocketWeigh(options) {
 				if (response.data.statusCode == '21') {
 					currentStateClient = ClientStates.WAITING_FOR_COMMAND;
 					console.log(currentStateClient);
-					currentCallback(currentWeight);
+					tpcLivrerPoids(currentWeight, true);
+				} else {
+					// Signaler l'erreur à l'utilisateur
+					// TODO demander de saisir le poids
+					currentErrorCallback(response.data.errorMessage);
 				}
-				// Signaler l'erreur à l'utilisateur 
-				// TODO demander de saisir le poids
-				currentErrorCallback(response.data.errorMessage);
 			}
 			if (response.type == 'RECORD_02' && currentStateClient == ClientStates.REQUESTED_WEIGHING_SCALE) {
 				currentWeight = response.data.weight;
 				currentStateClient = ClientStates.WAITING_FOR_COMMAND;
 				console.log(currentStateClient);
-				currentCallback(currentWeight);
+				tpcLivrerPoids(currentWeight, false);
 			}
 			if (response.type == 'RECORD_11' && currentStateClient == ClientStates.REQUESTED_WEIGHING_SCALE) {
 				currentStateClient = ClientStates.CHECKSUM;
@@ -600,7 +601,14 @@ var currentErrorCallback = null;
 function askForWeight(unitPrice, callback, errorCallback) {
 	currentStateClient = ClientStates.SENDING_UNITPRICE_BEFORE_WEIGHING;
 	currentCallback = callback;
-	currentErrorCallback = errorCallback;
+	// Core's callers (WeighingScale) only log the error to the console: the cashier would
+	// see nothing happen. Always show it, then hand it to the caller.
+	currentErrorCallback = function (errorMessage) {
+		tpcAlerte(errorMessage);
+		if (typeof errorCallback === 'function') {
+			errorCallback(errorMessage);
+		}
+	};
 	console.log(currentStateClient);
 	startWeighingSequence(unitPrice);
 }
@@ -609,9 +617,27 @@ function startWeighingSequence(unitPrice) {
 	if (webSocketWeight !== undefined && webSocketWeight.readyState() === WebSocket.OPEN) {
 		sendUnitPrice(unitPrice);
 	} else {
-		currentErrorCallback("Cannot send unitPrice to scale");
-		currentCallback();
+		// No currentCallback() here: called without weight, core's "Poids" button sends
+		// updateqty with number=undefined, i.e. 0, and invoice.php deletes the line.
+		currentStateClient = ClientStates.WAITING_FOR_COMMAND;
+		currentErrorCallback(<?php echo json_encode($langs->transnoentitiesnoconv('TPCScaleNotConnected')); ?>);
 	}
+}
+
+/**
+ * Hand the weight read on the scale to the caller, unless it is zero: a zero quantity makes
+ * invoice.php delete the selected line ("Poids" button) or add an empty one (product click).
+ * Zero happens on an empty plate, or with "weight unchanged" (status 21) after a page reload,
+ * when the previous weight is no longer remembered.
+ */
+function tpcLivrerPoids(poids, inchange) {
+	if (!(parseFloat(poids) > 0)) {
+		currentErrorCallback(inchange
+			? <?php echo json_encode($langs->transnoentitiesnoconv('TPCScaleWeightUnchanged')); ?>
+			: <?php echo json_encode($langs->transnoentitiesnoconv('TPCScaleWeightZero')); ?>);
+		return;
+	}
+	currentCallback(poids);
 }
 
 function sendUnitPrice(price) {
@@ -633,6 +659,208 @@ function ENQ() {
 }
 
 <?php } ?>
+
+// ===============================================
+// Produits à prix libre (prix catalogue à 0 €)
+// ===============================================
+// Un clic sur un produit à 0 € (ex: "Légumes pesés", "Légumes pièce") ouvre une popup qui
+// demande le prix au caissier — au kg si le produit est pesé, à la pièce sinon. La ligne est
+// ajoutée directement à ce prix (hook completeTakePosAddLine, paramètre tpcprice), après
+// pesée si le produit est en kg : la balance reçoit le prix saisi, jamais 0 €/kg. Ensuite,
+// le bouton "Poids" re-pèse au prix de la ligne (takeposconnectorScaleProductOfLine()).
+//
+// Le prix et le libellé de la tuile sont posés par le hook completeJSProductDisplay
+// (data price-ttc/label/unit). Les produits avec un prix gardent le comportement core.
+
+function tpcAlerte(message) {
+	console.log('takeposconnector: ' + message);
+	if (typeof $.jnotify === 'function') {
+		$.jnotify(message, 'error', true);
+	} else {
+		alert(message);
+	}
+}
+
+var TPC_SEP_DECIMAL = <?php echo json_encode($langs->transnoentitiesnoconv('SeparatorDecimal')); ?>;
+var TPC_DEVISE = <?php echo json_encode($langs->getCurrencySymbol($conf->currency)); ?>;
+
+function tpcFormaterNombre(nombre, decimales) {
+	return nombre.toFixed(decimales).replace('.', TPC_SEP_DECIMAL);
+}
+
+<?php if ($tpcCustomerDisplayEnabled) { ?>
+/**
+ * Même routage que le CustomerDisplay() généré par invoice.php (core), qu'on ne peut pas
+ * utiliser ici : il affiche le prix catalogue, 0,00.
+ */
+function tpcEnvoyerAfficheur(ligne1, ligne2) {
+	ligne1 = tpcAssainirTexteAfficheur(ligne1).substring(0, 20).padEnd(20);
+	ligne2 = tpcAssainirTexteAfficheur(ligne2).substring(0, 20).padEnd(20);
+	<?php if (getDolGlobalString('TAKEPOS_CONNECTOR_TO_WHB_CUSTOMER_DISPLAY')) { ?>
+	if (typeof webSocketCustomerDisplay !== 'undefined') {
+		webSocketCustomerDisplay.send(ligne1);
+		webSocketCustomerDisplay.send(ligne2);
+	}
+	<?php } else { ?>
+	$.ajax({
+		type: 'GET',
+		data: { text: ligne1 + ligne2 },
+		url: <?php echo json_encode(getDolGlobalString('TAKEPOS_PRINT_SERVER').'/display/index.php'); ?>,
+	});
+	<?php } ?>
+}
+<?php } ?>
+
+function tpcAjouterPrixLibre(idproduit, libelle, pese, prix) {
+	var ajouterLigne = function (qte) {
+		var invoiceid = $("#invoiceid").val();
+		$("#poslines").load("invoice.php?action=addline&token=" + encodeURIComponent(tpcPrixLibre.token) + "&place=" + place + "&idproduct=" + idproduit + "&selectedline=" + selectedline + "&qty=" + qte + "&invoiceid=" + invoiceid + "&tpcprice=" + prix, function () {
+			<?php if ($tpcCustomerDisplayEnabled) { ?>
+			var ligne2 = tpcFormaterNombre(prix, 2);
+			if (qte != 1) {
+				// Total calculé comme la balance (prix TTC x poids) : c'est ce que le client lit sur la balance.
+				var total = tpcFormaterNombre(Math.round(Number((prix * qte * 100).toFixed(6))) / 100, 2);
+				var gauche = tpcFormaterNombre(parseFloat(qte), 3) + ' kg';
+				ligne2 = gauche + total.padStart(20 - gauche.length);
+			}
+			tpcEnvoyerAfficheur(libelle, ligne2);
+			<?php } ?>
+		});
+	};
+
+	<?php if (getDolGlobalString('TAKEPOS_WEIGHING_SCALE') && takeposconnectorGetConf('WEIGHINGSCALE_PROTOCOL', $terminaltouse) == 'diag06') { ?>
+	if (pese) {
+		// Erreurs (balance déconnectée, poids nul...) affichées par askForWeight() : rien n'est ajouté.
+		askForWeight(prix, ajouterLigne);
+		return;
+	}
+	<?php } ?>
+	ajouterLigne(1);
+}
+
+function tpcDemanderPrixLibre(idproduit, libelle, pese) {
+	if (!tpcPrixLibre.droitModifierPrix) {
+		tpcAlerte(<?php echo json_encode($langs->transnoentitiesnoconv('TPCFreePriceNoRight')); ?>);
+		return;
+	}
+
+	var saisie = '';
+	var touches = ['7', '8', '9', '4', '5', '6', '1', '2', '3', TPC_SEP_DECIMAL, '0', '←'];
+	var html = '<div class="tpc-prixlibre">'
+		+ '<div class="tpc-prixlibre-libelle"></div>'
+		+ '<div class="tpc-prixlibre-consigne">' + (pese
+			? <?php echo json_encode(dol_escape_htmltag($langs->transnoentitiesnoconv('TPCFreePricePerKg'))); ?>
+			: <?php echo json_encode(dol_escape_htmltag($langs->transnoentitiesnoconv('TPCFreePricePerUnit'))); ?>) + '</div>'
+		+ '<div class="tpc-prixlibre-saisie"></div>'
+		+ '<div class="tpc-prixlibre-pave">';
+	touches.forEach(function (touche) {
+		html += '<button type="button" class="tpc-prixlibre-touche" data-touche="' + touche + '">' + touche + '</button>';
+	});
+	html += '</div><div class="tpc-prixlibre-actions">'
+		+ '<button type="button" class="tpc-prixlibre-annuler">' + <?php echo json_encode(dol_escape_htmltag($langs->transnoentitiesnoconv('Cancel'))); ?> + '</button>'
+		+ '<button type="button" class="tpc-prixlibre-valider">' + <?php echo json_encode(dol_escape_htmltag($langs->transnoentitiesnoconv('Validate'))); ?> + '</button>'
+		+ '</div></div>';
+
+	var afficher = function () {
+		$('.tpc-prixlibre-saisie').text((saisie === '' ? '0' : saisie) + ' ' + TPC_DEVISE);
+	};
+	var taper = function (touche) {
+		if (touche === '←') {
+			saisie = saisie.slice(0, -1);
+		} else if (touche === TPC_SEP_DECIMAL) {
+			if (saisie.indexOf(TPC_SEP_DECIMAL) === -1) {
+				saisie = (saisie === '' ? '0' : saisie) + TPC_SEP_DECIMAL;
+			}
+		} else {
+			var sep = saisie.indexOf(TPC_SEP_DECIMAL);
+			if ((sep !== -1 && saisie.length - sep > 2) || saisie.length >= 8) {
+				return;
+			}
+			saisie = (saisie === '0' ? '' : saisie) + touche;
+		}
+		afficher();
+	};
+	var termine = false;
+	var fermer = function () {
+		// Clavier libéré tout de suite, pas à la fin de la fermeture de colorbox : sinon un
+		// second Entrée (ou une douchette code-barres) validerait une deuxième fois.
+		termine = true;
+		$(document).off('keydown.tpcprixlibre');
+		$.colorbox.close();
+	};
+	var valider = function () {
+		if (termine) {
+			return;
+		}
+		var prix = parseFloat(saisie.replace(TPC_SEP_DECIMAL, '.'));
+		if (!(prix > 0)) {
+			$('.tpc-prixlibre-saisie').addClass('tpc-prixlibre-erreur');
+			setTimeout(function () { $('.tpc-prixlibre-saisie').removeClass('tpc-prixlibre-erreur'); }, 400);
+			return;
+		}
+		fermer();
+		tpcAjouterPrixLibre(idproduit, libelle, pese, prix);
+		if (typeof ClearSearch === 'function') {
+			ClearSearch(false);
+		}
+	};
+
+	if (document.activeElement) {
+		// Sinon les chiffres tapés au clavier partiraient aussi dans la recherche produit.
+		document.activeElement.blur();
+	}
+	$.colorbox({
+		html: html,
+		width: '360px',
+		maxWidth: '95%',
+		transition: 'none',
+		fadeOut: 0,
+		onComplete: function () {
+			$('.tpc-prixlibre-libelle').text(libelle);
+			afficher();
+			$('.tpc-prixlibre-touche').on('click', function () { taper($(this).data('touche').toString()); });
+			$('.tpc-prixlibre-valider').on('click', valider);
+			$('.tpc-prixlibre-annuler').on('click', fermer);
+			$(document).on('keydown.tpcprixlibre', function (e) {
+				if (/^[0-9]$/.test(e.key)) {
+					taper(e.key);
+				} else if (e.key === ',' || e.key === '.') {
+					taper(TPC_SEP_DECIMAL);
+				} else if (e.key === 'Backspace') {
+					taper('←');
+				} else if (e.key === 'Enter') {
+					valider();
+				} else {
+					return; // Escape: géré par colorbox
+				}
+				e.preventDefault();
+				e.stopPropagation();
+			});
+		},
+		onClosed: function () {
+			// Fermeture par Échap ou clic hors de la popup
+			termine = true;
+			$(document).off('keydown.tpcprixlibre');
+		}
+	});
+}
+
+$(document).ready(function () {
+	if (!window.location.pathname.includes('/takepos/index.php') || typeof ClickProduct !== 'function' || typeof tpcPrixLibre === 'undefined' || window.tpcClickProductCore) {
+		return;
+	}
+	// Les tuiles appellent ClickProduct() par son nom (onclick="ClickProduct(n)") :
+	// remplacer la globale suffit à intercepter le clic.
+	window.tpcClickProductCore = ClickProduct;
+	ClickProduct = function (position) {
+		var $tuile = $('#prodiv' + position);
+		var prix = $tuile.data('price-ttc');
+		if ($tuile.data('iscat') == 1 || !$tuile.data('rowid') || prix === undefined || prix === null || prix === '' || parseFloat(prix) !== 0) {
+			return window.tpcClickProductCore.apply(this, arguments);
+		}
+		tpcDemanderPrixLibre($tuile.data('rowid'), String($tuile.data('label') || ''), $tuile.data('unit') == 2);
+	};
+});
 
 
 // ===============================================

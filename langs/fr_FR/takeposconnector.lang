@@ -66,3 +66,12 @@ TPCStateConnecting = Connexion en cours…
 TPCStateConnected = Connecté
 TPCStateDisconnected = Déconnecté (reconnexion auto)
 
+
+# Free-price products popup and weighing scale messages
+TPCFreePricePerKg = Prix au kg TTC
+TPCFreePricePerUnit = Prix à la pièce TTC
+TPCFreePriceInvalid = Le prix saisi doit être supérieur à zéro.
+TPCFreePriceNoRight = Vous n'avez pas le droit de modifier le prix d'une ligne : ce produit sans prix ne peut pas être vendu.
+TPCScaleNotConnected = La balance n'est pas connectée : pesée impossible.
+TPCScaleWeightZero = Poids nul : posez l'article sur la balance puis recommencez.
+TPCScaleWeightUnchanged = Poids inchangé depuis la dernière pesée : retirez l'article de la balance, reposez-le puis recommencez.

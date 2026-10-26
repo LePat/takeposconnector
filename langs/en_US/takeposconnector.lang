@@ -66,3 +66,12 @@ TPCStateConnecting = Connecting…
 TPCStateConnected = Connected
 TPCStateDisconnected = Disconnected (auto-reconnect)
 
+
+# Free-price products popup and weighing scale messages
+TPCFreePricePerKg = Price per kg incl. tax
+TPCFreePricePerUnit = Unit price incl. tax
+TPCFreePriceInvalid = The price must be greater than zero.
+TPCFreePriceNoRight = You are not allowed to change the price of a line: this product without a price can't be sold.
+TPCScaleNotConnected = The scale is not connected: weighing is not possible.
+TPCScaleWeightZero = Zero weight: put the item on the scale and try again.
+TPCScaleWeightUnchanged = Weight unchanged since the last weighing: remove the item from the scale, put it back and try again.

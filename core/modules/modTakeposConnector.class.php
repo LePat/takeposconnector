@@ -72,7 +72,7 @@ class modTakeposConnector extends DolibarrModules
 		$this->editor_url = 'https://lia-concept.fr';
 
 		// Possible values for version are: 'development', 'experimental', 'dolibarr', 'dolibarr_deprecated' or a version string like 'x.y.z'
-		$this->version = '2.0';
+		$this->version = '2.1';
 		// Url to the file with your last numberversion of this module
 		//$this->url_last_version = 'http://www.example.com/versionmodule.txt';
 
@@ -119,6 +119,8 @@ class modTakeposConnector extends DolibarrModules
 				'data' => array(
 					'takeposfrontend',
 					'takepospay',
+					// invoice.php: price typed in the free-price popup (completeTakePosAddLine)
+					'takeposinvoice',
 				),
 				'entity' => '0',
 			),

@@ -51,3 +51,51 @@ button.actionbuttondisabled {
 .tpc-dot-ouvert    { background-color: #2ecc40; } /* vert : connecté */
 .tpc-dot-ferme     { background-color: #ff4136; } /* rouge : déconnecté (reconnexion auto) */
 .tpc-dot-connexion { background-color: #ffdc00; } /* jaune : connexion en cours */
+
+/* Popup de saisie du prix d'un produit à prix libre (prix catalogue à 0 €) */
+.tpc-prixlibre {
+	padding: 12px;
+	text-align: center;
+	font-size: 1.2em;
+}
+.tpc-prixlibre-libelle {
+	font-weight: bold;
+	font-size: 1.2em;
+}
+.tpc-prixlibre-consigne {
+	margin: 4px 0 10px;
+	opacity: .75;
+}
+.tpc-prixlibre-saisie {
+	padding: 10px;
+	margin-bottom: 10px;
+	border: 2px solid #ccc;
+	border-radius: 4px;
+	font-size: 1.6em;
+	text-align: right;
+}
+.tpc-prixlibre-erreur {
+	border-color: #ff4136;
+}
+.tpc-prixlibre-pave {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 6px;
+}
+.tpc-prixlibre-pave button,
+.tpc-prixlibre-actions button {
+	padding: 14px 0;
+	font-size: 1.3em;
+	cursor: pointer;
+}
+.tpc-prixlibre-actions {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 6px;
+	margin-top: 10px;
+}
+.tpc-prixlibre-valider {
+	background-color: #2ecc40;
+	color: white;
+	border: none;
+}

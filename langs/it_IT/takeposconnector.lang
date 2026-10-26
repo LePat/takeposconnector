@@ -65,3 +65,12 @@ TPCDeviceDrawer = Cassetto portavaluta
 TPCStateConnecting = Connessione in corso…
 TPCStateConnected = Connesso
 TPCStateDisconnected = Disconnesso (riconnessione automatica)
+
+# Free-price products popup and weighing scale messages
+TPCFreePricePerKg = Prezzo al kg IVA incl.
+TPCFreePricePerUnit = Prezzo unitario IVA incl.
+TPCFreePriceInvalid = Il prezzo deve essere maggiore di zero.
+TPCFreePriceNoRight = Non hai il permesso di modificare il prezzo di una riga: questo prodotto senza prezzo non può essere venduto.
+TPCScaleNotConnected = La bilancia non è collegata: pesatura impossibile.
+TPCScaleWeightZero = Peso nullo: posare l'articolo sulla bilancia e riprovare.
+TPCScaleWeightUnchanged = Peso invariato dall'ultima pesata: togliere l'articolo dalla bilancia, riposarlo e riprovare.

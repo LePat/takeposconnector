@@ -65,3 +65,12 @@ TPCDeviceDrawer = Kassenschublade
 TPCStateConnecting = Verbindung wird hergestellt…
 TPCStateConnected = Verbunden
 TPCStateDisconnected = Getrennt (automatische Wiederverbindung)
+
+# Free-price products popup and weighing scale messages
+TPCFreePricePerKg = Preis pro kg inkl. MwSt.
+TPCFreePricePerUnit = Stückpreis inkl. MwSt.
+TPCFreePriceInvalid = Der Preis muss größer als null sein.
+TPCFreePriceNoRight = Sie dürfen den Preis einer Zeile nicht ändern: Dieses Produkt ohne Preis kann nicht verkauft werden.
+TPCScaleNotConnected = Die Waage ist nicht verbunden: Wiegen nicht möglich.
+TPCScaleWeightZero = Gewicht null: Legen Sie den Artikel auf die Waage und versuchen Sie es erneut.
+TPCScaleWeightUnchanged = Gewicht seit der letzten Wägung unverändert: Nehmen Sie den Artikel von der Waage, legen Sie ihn wieder auf und versuchen Sie es erneut.

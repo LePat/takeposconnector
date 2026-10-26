@@ -1,5 +1,11 @@
 # CHANGELOG TAKEPOSCONNECTOR FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 2.1
+
+- Free-price products: clicking a product whose price is 0 opens a popup asking the cashier for the price (per kg for a weighed product). The line is added at that price, weighed straight away if the product is sold by weight, and the customer display shows the typed price instead of 0.00. The module must be deactivated/reactivated once (new hook context).
+- Weighing scale: the "Weight" button on a selected line sends the scale the price of the line (typed or changed by hand) instead of the catalog price.
+- Weighing scale: a zero or missing weight no longer deletes the selected line, and weighing errors are now shown to the cashier.
+
 ## 2.0
 
 - Weighing scale: Dialog-06 protocol support (in addition to continuous weight transmission), with product unit/price enrichment (customer price-level aware) so the scale can be driven without a server round-trip per weighing.
