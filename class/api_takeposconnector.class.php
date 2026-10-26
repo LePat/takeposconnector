@@ -21,6 +21,7 @@ use Luracast\Restler\RestException;
 
 require_once DOL_DOCUMENT_ROOT.'/compta/facture/class/facture.class.php';
 require_once DOL_DOCUMENT_ROOT.'/product/class/product.class.php';
+dol_include_once('/takeposconnector/lib/takeposconnector.lib.php');
 
 /**
  * API class for TakePOSConnector
@@ -80,17 +81,7 @@ class TakePOSConnector extends DolibarrApi
 			if ($line->id == $lineid) {
 				$product = new Product($this->db);
 				$product->fetch($line->fk_product);
-				// Only the fields consumed by TakePOS's weighing scale JS (fk_unit + price)
-				// are returned: the full Product object also carries cost prices, margins,
-				// accountancy codes, supplier data, etc. that this endpoint has no reason to expose.
-				return array(
-					'id' => $product->id,
-					'ref' => $product->ref,
-					'label' => $product->label,
-					'fk_unit' => $product->fk_unit,
-					'price_ttc' => $product->price_ttc,
-					'multiprices_ttc' => $product->multiprices_ttc,
-				);
+				return takeposconnectorScaleProductOfLine($line, $product);
 			}
 		}
 		return;

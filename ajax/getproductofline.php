@@ -65,6 +65,7 @@ if (!$res) {
 
 require_once DOL_DOCUMENT_ROOT.'/compta/facture/class/facture.class.php';
 require_once DOL_DOCUMENT_ROOT.'/product/class/product.class.php';
+dol_include_once('/takeposconnector/lib/takeposconnector.lib.php');
 
 $invoiceid = GETPOSTINT('invoiceid');
 $lineid = GETPOSTINT('lineid');
@@ -98,17 +99,7 @@ try {
 				echo json_encode(array('error' => 'Product not found'));
 				exit;
 			}
-			// Only the fields consumed by TakePOS's weighing scale JS (fk_unit + price)
-			// are returned: the full Product object also carries cost prices, margins,
-			// accountancy codes, supplier data, etc. that this endpoint has no reason to expose.
-			echo json_encode(array(
-				'id' => $product->id,
-				'ref' => $product->ref,
-				'label' => $product->label,
-				'fk_unit' => $product->fk_unit,
-				'price_ttc' => $product->price_ttc,
-				'multiprices_ttc' => $product->multiprices_ttc,
-			));
+			echo json_encode(takeposconnectorScaleProductOfLine($line, $product));
 			exit;
 		}
 	}
