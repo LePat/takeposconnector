@@ -100,3 +100,5 @@ TakeposconnWhbCheckCoreScaleOff = La bilancia non è attivata in TakePOS (config
 TakeposconnWhbCheckWhbScaleOff = «Instrada la bilancia tramite WHB» è disattivato in questa pagina: TakePOS usa la sua vecchia chiamata HTTP invece di questo WebSocket.
 TakeposconnWhbCheckCoreDisplayOff = Il display cliente non è attivato in TakePOS (configurazione di TakePOS, scheda Scontrino, «Display cliente»): la connessione è aperta ma non vi viene inviato nulla.
 TakeposconnWhbCheckWhbDisplayOff = «Instrada l'esposizione del cliente tramite WHB» è disattivato in questa pagina: TakePOS usa la sua vecchia chiamata HTTP invece di questo WebSocket.
+TakeposconnWhbCheckAuthRequired = WHB avviato su %s ma con l'autenticazione attivata: la verifica non può leggerne la configurazione e la cassa dovrà fornire il token.
+TakeposconnWhbCheckOriginNotAllowed = WHB avviato su %s ma rifiuta questo Dolibarr: aggiungere %s agli «Allowed origins» della sua interfaccia web.

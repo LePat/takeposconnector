@@ -422,7 +422,7 @@ function takeposconnectorWhbCheckHtml($langs, $scope)
 	}
 	$keys = array('Reachable', 'Unreachable', 'NotConfigured', 'PrinterMapped', 'PrinterDefault', 'PrinterNoMapping',
 		'PrinterDisabled', 'SerialOk', 'SerialNoPort', 'SerialPortAbsent', 'SerialMissing', 'SerialDisabled',
-		'TestChannel', 'UnknownChannel', 'Running');
+		'TestChannel', 'UnknownChannel', 'Running', 'AuthRequired', 'OriginNotAllowed');
 	$msg = array();
 	foreach ($keys as $k) {
 		$msg[$k] = $langs->transnoentitiesnoconv('TakeposconnWhbCheck'.$k);
@@ -485,7 +485,11 @@ function takeposconnectorWhbCheckHtml($langs, $scope)
 				r = ["error", fmt(M.UnknownChannel, u.path)];
 			}
 			return [kind, r[0], r[1], fmt(M.Reachable, w.version.version, u.base)];
-		}, function () {
+		}, function (e) {
+			// Réponse HTTP du whb (il est donc lancé) : 401 = authentification activée,
+			// 403 = origine de ce Dolibarr absente de server.allowedOrigins. Sinon : injoignable.
+			if (e && e.message === "401") { return [kind, "warning", fmt(M.AuthRequired, u.base)]; }
+			if (e && e.message === "403") { return [kind, "error", fmt(M.OriginNotAllowed, u.base, window.location.origin)]; }
 			return [kind, "error", fmt(M.Unreachable, u.base, u.base)];
 		});
 	}
