@@ -74,3 +74,4 @@ TPCFreePriceNoRight = No tiene permiso para modificar el precio de una línea: e
 TPCScaleNotConnected = La balanza no está conectada: no se puede pesar.
 TPCScaleWeightZero = Peso nulo: coloque el artículo en la balanza e inténtelo de nuevo.
 TPCScaleWeightUnchanged = Peso sin cambios desde la última pesada: retire el artículo de la balanza, vuelva a colocarlo e inténtelo de nuevo.
+TPCScaleWeightNotStable = Peso inestable: espere a que la balanza se estabilice e inténtelo de nuevo.

@@ -75,3 +75,4 @@ TPCFreePriceNoRight = Vous n'avez pas le droit de modifier le prix d'une ligne :
 TPCScaleNotConnected = La balance n'est pas connectée : pesée impossible.
 TPCScaleWeightZero = Poids nul : posez l'article sur la balance puis recommencez.
 TPCScaleWeightUnchanged = Poids inchangé depuis la dernière pesée : retirez l'article de la balance, reposez-le puis recommencez.
+TPCScaleWeightNotStable = Poids instable : attendez que la balance se stabilise puis recommencez.

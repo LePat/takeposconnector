@@ -565,6 +565,17 @@ function WebSocketWeigh(options) {
 }
 
 var globalWeight = null;
+// Flux continu : stabilité et date (ms) du dernier poids reçu, pesées en attente d'un poids stable.
+var globalWeightStable = false;
+var globalWeightTime = 0;
+var tpcAttentesPoids = [];
+
+// Réévalue les pesées en attente (askForWeight, flux continu) ; chacune renvoie true une fois conclue.
+function tpcSignalerPoids() {
+	tpcAttentesPoids = tpcAttentesPoids.filter(function (verifier) {
+		return !verifier();
+	});
+}
 
 // Déclarée même sans balance configurée : le code diag06 plus bas la teste via
 // `webSocketWeight !== undefined`. On ne l'instancie que si une balance est configurée
@@ -576,7 +587,10 @@ webSocketWeight = new WebSocketWeigh({
 	url: '<?php echo takeposconnectorGetConf('WEIGHINGSCALE_WEBSOCKET_URL', $terminaltouse); ?>',
 	onUpdate: function (weight, stable) {
 		globalWeight = weight;
+		globalWeightStable = stable;
+		globalWeightTime = Date.now();
 		console.log("onUpdate: " + weight + " is stable: " + stable);
+		tpcSignalerPoids();
 	},
 });
 tpcAppareils['scale'] = webSocketWeight;
@@ -604,7 +618,7 @@ function askForWeight(unitPrice, callback, errorCallback) {
 	// Core's callers (WeighingScale) only log the error to the console: the cashier would
 	// see nothing happen. Always show it, then hand it to the caller.
 	currentErrorCallback = function (errorMessage) {
-		tpcAlerte(errorMessage);
+		tpcAvertir(errorMessage);
 		if (typeof errorCallback === 'function') {
 			errorCallback(errorMessage);
 		}
@@ -658,6 +672,60 @@ function ENQ() {
 	}
 }
 
+<?php } else { ?>
+// ===============================================
+// Pesée en flux continu (protocole par défaut)
+// ===============================================
+// La balance émet son poids en permanence, sans dialogue (ex. Dibal CS-1100 W via dibal_bridge :
+// « ST,GS,  0.450kg » toutes les 200 ms, ST = stable). On retient le premier poids stable, non
+// nul et récent, en laissant à la balance TPC_ATTENTE_POIDS_MS pour se stabiliser.
+//
+// Même signature que la version Dialog-06 : le core (htdocs/takepos/index.php, WeighingScale())
+// appelle askForWeight() dès que la constante GLOBALE WEIGHINGSCALE_PROTOCOL vaut diag06, sans
+// regarder le réglage du terminal ; sans cette définition : « askForWeight is not defined ».
+var TPC_ATTENTE_POIDS_MS = 5000;
+var TPC_POIDS_FRAIS_MS = 1000;
+
+function askForWeight(unitPrice, callback, errorCallback) {
+	// Comme pour Dialog-06 : le core ne fait que journaliser l'erreur, on l'affiche toujours.
+	var erreur = function (message) {
+		tpcAvertir(message);
+		if (typeof errorCallback === 'function') {
+			errorCallback(message);
+		}
+	};
+	if (webSocketWeight === undefined || webSocketWeight.readyState() !== WebSocket.OPEN) {
+		erreur(<?php echo json_encode($langs->transnoentitiesnoconv('TPCScaleNotConnected')); ?>);
+		return;
+	}
+	var debut = Date.now();
+	var verifier = function () {
+		var frais = (Date.now() - globalWeightTime) < TPC_POIDS_FRAIS_MS;
+		// Poids nul refusé : invoice.php supprimerait la ligne (bouton "Poids") ou en ajouterait une vide.
+		if (frais && globalWeightStable && parseFloat(globalWeight) > 0) {
+			callback(globalWeight);
+			return true;
+		}
+		if (Date.now() - debut < TPC_ATTENTE_POIDS_MS) {
+			return false;
+		}
+		if (!frais) {
+			erreur(<?php echo json_encode($langs->transnoentitiesnoconv('TPCScaleNotConnected')); ?>);
+		} else if (globalWeightStable) {
+			erreur(<?php echo json_encode($langs->transnoentitiesnoconv('TPCScaleWeightZero')); ?>);
+		} else {
+			erreur(<?php echo json_encode($langs->transnoentitiesnoconv('TPCScaleWeightNotStable')); ?>);
+		}
+		return true;
+	};
+	if (verifier()) {
+		return;
+	}
+	tpcAttentesPoids.push(verifier);
+	// Conclut à l'échéance même si le flux s'est tu (balance débranchée, pont arrêté).
+	setTimeout(tpcSignalerPoids, TPC_ATTENTE_POIDS_MS + 50);
+}
+
 <?php } ?>
 
 // ===============================================
@@ -676,6 +744,17 @@ function tpcAlerte(message) {
 	console.log('takeposconnector: ' + message);
 	if (typeof $.jnotify === 'function') {
 		$.jnotify(message, 'error', true);
+	} else {
+		alert(message);
+	}
+}
+
+// Avertissement qui disparaît tout seul (pesée : plateau vide, poids instable, balance
+// absente...) : le caissier corrige et recommence, inutile de lui faire fermer une erreur.
+function tpcAvertir(message) {
+	console.log('takeposconnector: ' + message);
+	if (typeof $.jnotify === 'function') {
+		$.jnotify(message, 'warning', false);
 	} else {
 		alert(message);
 	}
@@ -728,7 +807,7 @@ function tpcAjouterPrixLibre(idproduit, libelle, pese, prix) {
 		});
 	};
 
-	<?php if (getDolGlobalString('TAKEPOS_WEIGHING_SCALE') && takeposconnectorGetConf('WEIGHINGSCALE_PROTOCOL', $terminaltouse) == 'diag06') { ?>
+	<?php if (getDolGlobalString('TAKEPOS_WEIGHING_SCALE') && (takeposconnectorGetConf('WEIGHINGSCALE_PROTOCOL', $terminaltouse) == 'diag06' || $tpcHasScale)) { ?>
 	if (pese) {
 		// Erreurs (balance déconnectée, poids nul...) affichées par askForWeight() : rien n'est ajouté.
 		askForWeight(prix, ajouterLigne);
@@ -936,13 +1015,22 @@ function WebSocketPrinter(options) {
 		}
 	};
 	
-	this.submitRaw = function (b64) {                                                                                                                                  
-		var bin = atob(b64);                                                                                                                                             
-		 var bytes = new Uint8Array(bin.length);                                                                                                                          
-		 for (var i = 0; i < bin.length; i++) {                                                                                                                           
-			 bytes[i] = bin.charCodeAt(i);                                                                                                                                  
-		}                                                                                                                                                                
-		websocket.send(bytes);                                                                                                                                           
+	// ajax.php renvoie du base64 « URL-safe » sans remplissage (dolreceiptprinter :
+	// strtr(base64_encode(), '+/', '-_') puis rtrim '='), qu'atob() refuse
+	// (InvalidCharacterError « String contains an invalid character ») dès qu'un
+	// '-' ou un '_' apparaît, c.-à-d. selon le contenu du ticket. On revient au
+	// base64 standard avant de décoder.
+	this.submitRaw = function (b64) {
+		var std = String(b64).trim().replace(/-/g, '+').replace(/_/g, '/');
+		while (std.length % 4) {
+			std += '=';
+		}
+		var bin = atob(std);
+		var bytes = new Uint8Array(bin.length);
+		for (var i = 0; i < bin.length; i++) {
+			bytes[i] = bin.charCodeAt(i);
+		}
+		websocket.send(bytes);
 	};
 
 	this.isConnected = function () {
