@@ -96,8 +96,12 @@ takeposconnector so konfigurieren, dass TakePOS die WHB verwendet:
   - Verwendung von SSL für WebSockets
   - Hostname (`DIRECTPRINTWHB_IPADDRESS`): `127.0.0.1`
   - TCP-Port (`DIRECTPRINTWHB_PORT`): `12212`
-  - Webservice-Name (`DIRECTPRINTWHB_TPPRINTERID`): `/print/INVOICE` (oder `/posprinter` für
-    Tests in der whb-console)
+  - WebSocket-Name (`DIRECTPRINTWHB_PRINTER_SERVICE_NAME`), je nach Anschluss des Druckers:
+    - `/printer` (Standard): im Betriebssystem installierter Drucker (USB, Netzwerk…). Der Beleg wird als JSON
+      `{type, raw_content}` gesendet und vom WHB auf dem Systemdrucker des unten angegebenen Typs gedruckt
+    - `/serial/<TYPE>`: Drucker an einer im WHB eingerichteten seriellen Schnittstelle. ESC/POS-Bytes werden unverändert gesendet
+    - `/posprinter`: Tests in der whb-console (Beleg als HTML dargestellt)
+  - Typ (`DIRECTPRINTWHB_TPPRINTERID`), nur mit `/printer`: im WHB eingerichteter Druckertyp (Standard `INVOICE`)
 
 #### Verwendung des TakePOS Connector Java
 

@@ -6,6 +6,9 @@
 - Weighing scale: the "Weight" button on a selected line sends the scale the price of the line (typed or changed by hand) instead of the catalog price.
 - Receipt: the unit price column prints the price of the line (typed by hand, or changed) instead of the catalog price, which printed 0.00 for free-price products and nothing at all without multiprices.
 - Weighing scale: a zero or missing weight no longer deletes the selected line, and weighing errors are now shown to the cashier.
+- Weighing scale: continuous weight transmission now works with the core "Weight" button (askForWeight was only defined for Dialog-06): the first stable, non-zero weight is used, with a clear message when the scale is missing or the weight is zero or unstable.
+- Receipt printing: the format sent to the Webapp-Hardware-Bridge now depends on the WebSocket: raw ESC/POS bytes for `/serial/<TYPE>`, JSON `{type, raw_content}` for `/printer` (system printer mapped to the type, `INVOICE` by default). Printing to `/printer` silently did nothing before.
+- Receipt printing: the default WebSocket name is now `/printer`; the former default `/print/INVOICE` did not exist in the WHB and is replaced when the module is reactivated.
 
 ## 2.0
 

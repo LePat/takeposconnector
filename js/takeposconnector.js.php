@@ -1059,7 +1059,7 @@ if (url.includes('/takepos/index.php') || url.includes('/compta/facture/card.php
 		$port = takeposconnectorGetConf('DIRECTPRINTWHB_PORT', $terminaltouse);
 		echo $port ? $port : "12212";
 		$servicename = takeposconnectorGetConf('DIRECTPRINTWHB_PRINTER_SERVICE_NAME', $terminaltouse);
-		echo $servicename ? $servicename : "/print/INVOICE"; ?>",
+		echo $servicename ? $servicename : "/printer"; ?>",
 
 		onConnect: function () {
 			// L'état est désormais visible via la pastille du topnav (tpcMajEtat).
@@ -1082,6 +1082,14 @@ if (url.includes('/takepos/index.php') || url.includes('/compta/facture/card.php
 		},
 	});
 	tpcAppareils['printer'] = printService;
+
+	// Le whb n'accepte pas le même format sur tous ses canaux :
+	// - /serial/<TYPE> : octets ESC/POS bruts (message binaire), relayés tels quels au port série ;
+	// - /printer       : JSON {type, raw_content: base64}, imprimé sur l'imprimante système (CUPS,
+	//                    spouleur Windows) associée au type dans la config du whb. Un message binaire
+	//                    y est refusé.
+	var TPC_PRINTER_IS_SERIAL = <?php echo json_encode(strpos($servicename ? $servicename : '/printer', '/serial/') === 0); ?>;
+	var TPC_PRINTER_TYPE = <?php $tpcPrinterType = takeposconnectorGetConf('DIRECTPRINTWHB_TPPRINTERID', $terminaltouse); echo json_encode($tpcPrinterType ? $tpcPrinterType : 'INVOICE'); ?>;
 
 
 	//TAKEPOS Action button
@@ -1213,6 +1221,16 @@ if (url.includes('/takepos/index.php') || url.includes('/compta/facture/card.php
 } // window.tpcTakeposconnectorLoaded guard
 
 
+	// Envoie un ticket (ou l'ouverture du tiroir) au whb dans le format attendu par le canal configuré.
+	function tpcEnvoyerImpression(b64) {
+		if (TPC_PRINTER_IS_SERIAL) {
+			printService.submitRaw(b64);
+		} else {
+			// base64 URL-safe sans remplissage accepté tel quel par le whb (commons-codec).
+			printService.submit({"type": TPC_PRINTER_TYPE, "raw_content": String(b64).trim()});
+		}
+	}
+
 	function DirectPrintWHBDolibarrTakeposPrinting(id) {
 		console.log("DolibarrTakeposPrinting Printing invoice ticket " + id)
 		$.ajax({
@@ -1220,15 +1238,7 @@ if (url.includes('/takepos/index.php') || url.includes('/compta/facture/card.php
 			data: {token: '<?php echo currentToken(); ?>'},
 			url: "<?php print dol_buildpath('/takeposconnector', 1) . '/ajax/ajax.php?action=printinvoiceticket&term=' . urlencode($_SESSION["takeposterminal"]) . '&id='; ?>" + id,
 			success: function (getdata) {
-				<?php  if ("TEST" == takeposconnectorGetConf('DIRECTPRINTWHB_TPPRINTERID', $terminaltouse)) { ?>
-				printService.submit(
-				{
-					"type": "<?php echo takeposconnectorGetConf('DIRECTPRINTWHB_TPPRINTERID', $terminaltouse);?>",
-					"raw_content": "\"" + getdata + "\""
-				});
-				<?php } else { ?>
-				printService.submitRaw(getdata);
-				<?php } ?>
+				tpcEnvoyerImpression(getdata);
 				console.log('Call /blockedlog/ajax/block-add on output of receipt.php.');
 				$.post('<?php echo DOL_URL_ROOT; ?>/blockedlog/ajax/block-add.php', {
 					id: id,
@@ -1248,15 +1258,7 @@ if (url.includes('/takepos/index.php') || url.includes('/compta/facture/card.php
 			data: {token: '<?php echo currentToken(); ?>'},
 			url: "<?php print dol_buildpath('/takeposconnector', 1) . '/ajax/ajax.php?action=opendrawer&term=' . urlencode($_SESSION["takeposterminal"]); ?>",
 			success: function (getdata) {
-				<?php if ("TEST" == takeposconnectorGetConf('DIRECTPRINTWHB_TPPRINTERID', $terminaltouse)) { ?>
-				printService.submit(
-				{
-					"type": "<?php echo takeposconnectorGetConf('DIRECTPRINTWHB_TPPRINTERID', $terminaltouse);?>",
-					"raw_content": "\"" + getdata + "\""
-				});
-				<?php } else { ?>
-				printService.submitRaw(getdata);
-				<?php } ?>
+				tpcEnvoyerImpression(getdata);
 			}
 		});
 	}
