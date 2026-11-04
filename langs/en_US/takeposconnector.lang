@@ -97,3 +97,7 @@ TakeposconnWhbCheckSerialMissing = %s does not exist in the WHB: add a serial po
 TakeposconnWhbCheckSerialDisabled = serial ports are disabled in the WHB
 TakeposconnWhbCheckTestChannel = %s: WHB console test channel
 TakeposconnWhbCheckUnknownChannel = %s does not exist in the WHB (available channels: /printer, /serial/<TYPE>)
+TakeposconnWhbCheckCoreScaleOff = The weighing scale is not enabled in TakePOS (TakePOS setup, Receipt tab, "Weighing scale"): the till will never ask for a weighing.
+TakeposconnWhbCheckWhbScaleOff = "Route the scale through WHB" is off on this page: TakePOS uses its former HTTP call instead of this WebSocket.
+TakeposconnWhbCheckCoreDisplayOff = The customer display is not enabled in TakePOS (TakePOS setup, Receipt tab, "Customer display"): the connection is open but nothing is sent to it.
+TakeposconnWhbCheckWhbDisplayOff = "Route the customer display through WHB" is off on this page: TakePOS uses its former HTTP call instead of this WebSocket.

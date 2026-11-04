@@ -68,7 +68,12 @@ class ActionsTakeposConnector extends CommonHookActions
 		// injecté en ajax dans le DOM d'index.php (#poslines.load(...)) : il partage déjà
 		// son scope JS et n'a pas besoin de sa propre inclusion.
 		if (in_array($parameters['currentcontext'], array('takeposfrontend', 'takepospay'))) {
-			$this->resprints = '<script src="' . DOL_URL_ROOT . '/custom/takeposconnector/js/takeposconnector.js.php"></script>' . PHP_EOL;
+			// Terminal passed explicitly (no more guessing from the Referer, wrong in pay.php's
+			// iframe), plus a stamp of the configuration: the browser cache (1 h) is per terminal
+			// and a saved setting is picked up at the next page load, without Ctrl+F5.
+			dol_include_once('/takeposconnector/lib/takeposconnector.lib.php');
+			$term = empty($_SESSION['takeposterminal']) ? 0 : (int) $_SESSION['takeposterminal'];
+			$this->resprints = '<script src="' . DOL_URL_ROOT . '/custom/takeposconnector/js/takeposconnector.js.php?term=' . $term . '&v=' . takeposconnectorJsStamp() . '"></script>' . PHP_EOL;
 			$this->resprints .= '<script src="' . DOL_URL_ROOT . '/custom/takeposconnector/js/dialog06-protocol.js"></script>' . PHP_EOL;
 			$this->resprints .= '<link rel="stylesheet" type="text/css" href="' . DOL_URL_ROOT . '/custom/takeposconnector/css/takeposconnector.css">' . PHP_EOL;
 			if ($parameters['currentcontext'] == 'takeposfrontend') {

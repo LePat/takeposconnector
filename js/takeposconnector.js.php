@@ -82,25 +82,23 @@ if (!$res) {
 header('Content-Type: application/javascript');
 // Important: Following code is to cache this file to avoid page request by browser at each Dolibarr page access.
 // You can use CTRL+F5 to refresh your browser cache.
+// The URL carries the terminal and a stamp of the configuration (see
+// ActionsTakeposconnector::addHtmlHeader()), so caching is safe: another terminal or a saved
+// setting gives another URL. "private": the content depends on the session's terminal.
 if (empty($dolibarr_nocache)) {
-	header('Cache-Control: max-age=3600, public, must-revalidate');
+	header('Cache-Control: max-age=3600, private, must-revalidate');
 } else {
 	header('Cache-Control: no-cache');
 }
 
-$refer = '';
-if (isset($_SERVER['HTTP_REFERER'])) {
-	$refer = $_SERVER['HTTP_REFERER'];
-}
-if (empty($refer) || preg_match('/takepos\/index.php/', $refer)) {
-	$terminaltouse = 0;
-	if ($_SESSION["takeposterminal"]) {
-		$terminaltouse = $_SESSION["takeposterminal"];
-	}
-}
-if (empty($refer) || preg_match('/compta\/facture\/card.php/', $refer)) {
-	$terminaltouse = 0;
-}
+// Terminal whose settings apply: given explicitly by the page that includes this script
+// (?term=N). It used to be guessed from the Referer, which failed in two cases: pay.php runs in
+// its own iframe (Referer takepos/pay.php, matched by nothing -> terminal 0), and without any
+// Referer (no-referrer policy, proxies) the session terminal was reset to 0 right after being
+// read. Either way the per-terminal overrides were ignored (e.g. terminal 2's customer display
+// /serial/DISPLAYER receiving nothing, the total going to the common /serial/DISPLAY).
+// Fallback on the session for a page cached with the former URL (no ?term=).
+$terminaltouse = GETPOSTISSET('term') ? GETPOSTINT('term') : (int) (empty($_SESSION["takeposterminal"]) ? 0 : $_SESSION["takeposterminal"]);
 
 global $conf, $langs;
 
@@ -368,6 +366,17 @@ const webSocketCustomerDisplay = new WebSocketSerial({
 	url: '<?php echo takeposconnectorGetConf('CUSTOMERDISPLAY_WEBSOCKET_URL', $terminaltouse); ?>'
 });
 tpcAppareils['display'] = webSocketCustomerDisplay;
+<?php } else { ?>
+// Pas d'afficheur pour ce terminal : le core (invoice.php CustomerDisplay(), pay.php) appelle
+// quand même webSocketCustomerDisplay.send()/onOpen() sans vérifier qu'il existe, dès que
+// TAKEPOS_CUSTOMER_DISPLAY et TAKEPOS_CONNECTOR_TO_WHB_CUSTOMER_DISPLAY sont activés
+// (constantes globales) : sans cet objet inerte, ReferenceError qui casse le JS de la page.
+const webSocketCustomerDisplay = {
+	send: function () {},
+	onOpen: function () {},
+	readyState: function () { return WebSocket.CLOSED; },
+	isConnected: function () { return false; }
+};
 <?php } ?>
 
 <?php if ($tpcCustomerDisplayEnabled) { ?>

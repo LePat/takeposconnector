@@ -96,3 +96,7 @@ TakeposconnWhbCheckSerialMissing = %s existiert nicht im WHB: Fügen Sie dort ei
 TakeposconnWhbCheckSerialDisabled = serielle Schnittstellen sind im WHB deaktiviert
 TakeposconnWhbCheckTestChannel = %s: Testkanal der WHB-Konsole
 TakeposconnWhbCheckUnknownChannel = %s existiert nicht im WHB (mögliche Kanäle: /printer, /serial/<TYPE>)
+TakeposconnWhbCheckCoreScaleOff = Die Waage ist in TakePOS nicht aktiviert (TakePOS-Einrichtung, Reiter Beleg, „Waage“): Die Kasse fragt nie nach einer Wägung.
+TakeposconnWhbCheckWhbScaleOff = „Waage über WHB routen“ ist auf dieser Seite deaktiviert: TakePOS verwendet seinen früheren HTTP-Aufruf statt dieses WebSockets.
+TakeposconnWhbCheckCoreDisplayOff = Die Kundenanzeige ist in TakePOS nicht aktiviert (TakePOS-Einrichtung, Reiter Beleg, „Kundenanzeige“): Die Verbindung ist offen, aber es wird nichts gesendet.
+TakeposconnWhbCheckWhbDisplayOff = „Kundendisplay über WHB routen“ ist auf dieser Seite deaktiviert: TakePOS verwendet seinen früheren HTTP-Aufruf statt dieses WebSockets.

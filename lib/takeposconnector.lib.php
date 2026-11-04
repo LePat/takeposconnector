@@ -403,7 +403,23 @@ function takeposconnectorWhbCheckHtml($langs, $scope)
 		'printerType' => $type ? $type : 'INVOICE',
 		'scaleUrl' => takeposconnectorGetConf('WEIGHINGSCALE_WEBSOCKET_URL', $scope),
 		'displayUrl' => takeposconnectorGetConf('CUSTOMERDISPLAY_WEBSOCKET_URL', $scope),
+		// Device configured here but never used, because of a switch elsewhere (all global
+		// constants, read as is by the core): shown under the device's channel check.
+		'notes' => array('scale' => array(), 'display' => array()),
 	);
+	$coreSwitches = array(
+		// [device, constant, label of the switch (core TakePOS setup, "Receipt" tab, or this page)]
+		array('scale', 'TAKEPOS_WEIGHING_SCALE', 'TakeposconnWhbCheckCoreScaleOff'),
+		array('scale', 'TAKEPOS_CONNECTOR_TO_WHB_SCALE', 'TakeposconnWhbCheckWhbScaleOff'),
+		array('display', 'TAKEPOS_CUSTOMER_DISPLAY', 'TakeposconnWhbCheckCoreDisplayOff'),
+		array('display', 'TAKEPOS_CONNECTOR_TO_WHB_CUSTOMER_DISPLAY', 'TakeposconnWhbCheckWhbDisplayOff'),
+	);
+	foreach ($coreSwitches as $sw) {
+		$url = $params[$sw[0] == 'scale' ? 'scaleUrl' : 'displayUrl'];
+		if (!empty($url) && !getDolGlobalString($sw[1])) {
+			$params['notes'][$sw[0]][] = $langs->transnoentitiesnoconv($sw[2]);
+		}
+	}
 	$keys = array('Reachable', 'Unreachable', 'NotConfigured', 'PrinterMapped', 'PrinterDefault', 'PrinterNoMapping',
 		'PrinterDisabled', 'SerialOk', 'SerialNoPort', 'SerialPortAbsent', 'SerialMissing', 'SerialDisabled',
 		'TestChannel', 'UnknownChannel', 'Running');
@@ -480,7 +496,11 @@ function takeposconnectorWhbCheckHtml($langs, $scope)
 		Promise.all([check("printer", P.printerUrl), check("scale", P.scaleUrl), check("display", P.displayUrl)]).then(function (rows) {
 			var seen = {}, html = "<table class=\"noborder centpercent\">";
 			rows.forEach(function (r) {
-				html += "<tr class=\"oddeven\"><td class=\"titlefield\">" + esc(M[r[0]]) + "</td><td><span class=\"fa " + picto[r[1]] + " paddingright\"></span>" + esc(r[2]) + "</td></tr>";
+				html += "<tr class=\"oddeven\"><td class=\"titlefield\">" + esc(M[r[0]]) + "</td><td><span class=\"fa " + picto[r[1]] + " paddingright\"></span>" + esc(r[2]);
+				(P.notes[r[0]] || []).forEach(function (n) {
+					html += "<br><span class=\"fa " + picto.warning + " paddingright\"></span>" + esc(n);
+				});
+				html += "</td></tr>";
 				if (r[3]) { seen[r[3]] = true; }
 			});
 			html += "</table>";
@@ -491,4 +511,27 @@ function takeposconnectorWhbCheckHtml($langs, $scope)
 })();
 </script>';
 	return $out;
+}
+
+/**
+ * Stamp of everything js/takeposconnector.js.php depends on, used as a cache-busting URL
+ * parameter: module version, file date, and the constants it reads (module settings, common and
+ * per terminal, plus the TakePOS/product core options it tests).
+ *
+ * @return string	Short hash
+ */
+function takeposconnectorJsStamp()
+{
+	global $conf;
+
+	$values = array(@filemtime(dol_buildpath('/takeposconnector/js/takeposconnector.js.php')));
+	$prefixes = '/^(DIRECTPRINTWHB_|WEIGHINGSCALE_|CUSTOMERDISPLAY_|TAKEPOS_|RECEIPT_PRINTER_|PRODUCT_USE_UNITS|MAIN_MODULE_TAKEPOS)/';
+	foreach ((array) $conf->global as $name => $value) {
+		if (preg_match($prefixes, $name) && is_scalar($value)) {
+			$values[$name] = $value;
+		}
+	}
+	ksort($values);
+
+	return substr(md5(serialize($values)), 0, 10);
 }

@@ -96,3 +96,7 @@ TakeposconnWhbCheckSerialMissing = %s non esiste nel WHB: aggiungervi una porta 
 TakeposconnWhbCheckSerialDisabled = le porte seriali sono disattivate nel WHB
 TakeposconnWhbCheckTestChannel = %s: canale di test della console WHB
 TakeposconnWhbCheckUnknownChannel = %s non esiste nel WHB (canali possibili: /printer, /serial/<TYPE>)
+TakeposconnWhbCheckCoreScaleOff = La bilancia non è attivata in TakePOS (configurazione di TakePOS, scheda Scontrino, «Bilancia»): la cassa non chiederà mai una pesata.
+TakeposconnWhbCheckWhbScaleOff = «Instrada la bilancia tramite WHB» è disattivato in questa pagina: TakePOS usa la sua vecchia chiamata HTTP invece di questo WebSocket.
+TakeposconnWhbCheckCoreDisplayOff = Il display cliente non è attivato in TakePOS (configurazione di TakePOS, scheda Scontrino, «Display cliente»): la connessione è aperta ma non vi viene inviato nulla.
+TakeposconnWhbCheckWhbDisplayOff = «Instrada l'esposizione del cliente tramite WHB» è disattivato in questa pagina: TakePOS usa la sua vecchia chiamata HTTP invece di questo WebSocket.
