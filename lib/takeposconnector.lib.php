@@ -374,3 +374,121 @@ function takeposconnectorSetupStyle()
 </style>
 HTML;
 }
+
+/**
+ * "Check with the WHB" panel of the setup page: from the browser (like the till will), asks the
+ * Webapp-Hardware-Bridge(s) for their version, config and serial ports, and tells for each device
+ * whether the configured WebSocket channel really exists there. Catches the classic mistakes that
+ * leave a device silently dead: wrong channel name (e.g. the former default /print/INVOICE), type
+ * missing in the WHB, mapping without a port/printer, device unplugged, WHB not running.
+ *
+ * Uses the HTTP API of the WHB (/system/version.json, /config.json, /system/serials.json), which
+ * allows any origin (CORS), with the effective values of the given scope (terminal, or common).
+ *
+ * @param	Translate	$langs	Translations
+ * @param	int			$scope	0 = common parameters, N = terminal N
+ * @return	string				HTML + JS
+ */
+function takeposconnectorWhbCheckHtml($langs, $scope)
+{
+	$secure = (takeposconnectorGetConf('DIRECTPRINTWHB_SECURE', $scope) == 'oui');
+	$host = takeposconnectorGetConf('DIRECTPRINTWHB_IPADDRESS', $scope);
+	$port = takeposconnectorGetConf('DIRECTPRINTWHB_PORT', $scope);
+	$service = takeposconnectorGetConf('DIRECTPRINTWHB_PRINTER_SERVICE_NAME', $scope);
+	$type = takeposconnectorGetConf('DIRECTPRINTWHB_TPPRINTERID', $scope);
+
+	$params = array(
+		// Same defaults as js/takeposconnector.js.php.
+		'printerUrl' => ($secure ? 'wss://' : 'ws://').($host ? $host : '127.0.0.1').':'.($port ? $port : '12212').($service ? $service : '/printer'),
+		'printerType' => $type ? $type : 'INVOICE',
+		'scaleUrl' => takeposconnectorGetConf('WEIGHINGSCALE_WEBSOCKET_URL', $scope),
+		'displayUrl' => takeposconnectorGetConf('CUSTOMERDISPLAY_WEBSOCKET_URL', $scope),
+	);
+	$keys = array('Reachable', 'Unreachable', 'NotConfigured', 'PrinterMapped', 'PrinterDefault', 'PrinterNoMapping',
+		'PrinterDisabled', 'SerialOk', 'SerialNoPort', 'SerialPortAbsent', 'SerialMissing', 'SerialDisabled',
+		'TestChannel', 'UnknownChannel', 'Running');
+	$msg = array();
+	foreach ($keys as $k) {
+		$msg[$k] = $langs->transnoentitiesnoconv('TakeposconnWhbCheck'.$k);
+	}
+	$msg['scale'] = $langs->transnoentitiesnoconv('TakeposconnSectionScale');
+	$msg['display'] = $langs->transnoentitiesnoconv('TakeposconnSectionDisplay');
+	$msg['printer'] = $langs->transnoentitiesnoconv('TakeposconnSectionPrinter');
+
+	$out = load_fiche_titre($langs->trans('TakeposconnWhbCheckTitle'), '', '');
+	$out .= '<div class="opacitymedium">'.dol_escape_htmltag($langs->trans('TakeposconnWhbCheckIntro')).'</div><br>';
+	$out .= '<button type="button" class="button smallpaddingimp" id="tpcWhbCheckButton">'.dol_escape_htmltag($langs->trans('TakeposconnWhbCheckButton')).'</button>';
+	$out .= '<div id="tpcWhbCheckResult" class="margintoponly"></div>';
+	$out .= '<script>
+(function () {
+	var P = '.json_encode($params).';
+	var M = '.json_encode($msg).';
+	function fmt(s) { var a = Array.prototype.slice.call(arguments, 1); return s.replace(/%s/g, function () { return a.length ? a.shift() : ""; }); }
+	function esc(s) { return $("<div>").text(s).html(); }
+	// ws(s)://host:port/path -> {base: "http(s)://host:port", path: "/path"}
+	function parse(url) {
+		var m = /^(wss?):\/\/([^\/?#]+)([^?#]*)/i.exec(String(url || "").trim());
+		return m ? {base: (m[1].toLowerCase() === "wss" ? "https://" : "http://") + m[2], path: m[3] || "/"} : null;
+	}
+	var cache = {};
+	function whb(base) {
+		if (!cache[base]) {
+			var get = function (p) { return fetch(base + p, {cache: "no-store"}).then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.json(); }); };
+			cache[base] = Promise.all([get("/system/version.json"), get("/config.json"), get("/system/serials.json")])
+				.then(function (r) { return {version: r[0], config: r[1], ports: r[2].map(function (p) { return p.name; })}; });
+		}
+		return cache[base];
+	}
+	function serial(w, channel, kind) {
+		var t = channel.substring("/serial/".length);
+		var s = w.config.serial || {};
+		if (!s.enabled) { return ["error", M.SerialDisabled]; }
+		var m = (s.mappings || []).filter(function (x) { return x.type === t; })[0];
+		if (!m) { return ["error", fmt(M.SerialMissing, channel, t)]; }
+		if (!m.name) { return ["warning", fmt(M.SerialNoPort, channel)]; }
+		if (w.ports.indexOf(m.name) < 0) { return ["warning", fmt(M.SerialPortAbsent, channel, m.name)]; }
+		return ["ok", fmt(M.SerialOk, channel, m.name)];
+	}
+	function check(kind, url) {
+		var u = parse(url);
+		if (!u) { return Promise.resolve([kind, "info", M.NotConfigured]); }
+		return whb(u.base).then(function (w) {
+			var r;
+			if (u.path.indexOf("/serial/") === 0) {
+				r = serial(w, u.path, kind);
+			} else if (kind === "printer" && u.path === "/printer") {
+				var pr = w.config.printer || {};
+				var m = (pr.mappings || []).filter(function (x) { return x.type === P.printerType; })[0];
+				if (!pr.enabled) { r = ["error", M.PrinterDisabled]; }
+				else if (m && m.name) { r = ["ok", fmt(M.PrinterMapped, P.printerType, m.name)]; }
+				else if (pr.fallbackToDefault) { r = ["warning", fmt(M.PrinterDefault, P.printerType)]; }
+				else { r = ["error", fmt(M.PrinterNoMapping, P.printerType, P.printerType)]; }
+			} else if (["/posprinter", "/takepos", "/balance", "/console"].indexOf(u.path) >= 0) {
+				r = ["info", fmt(M.TestChannel, u.path)];
+			} else {
+				r = ["error", fmt(M.UnknownChannel, u.path)];
+			}
+			return [kind, r[0], r[1], fmt(M.Reachable, w.version.version, u.base)];
+		}, function () {
+			return [kind, "error", fmt(M.Unreachable, u.base, u.base)];
+		});
+	}
+	var picto = {ok: "fa-check-circle font-status4", warning: "fa-exclamation-triangle font-status1", error: "fa-times-circle font-status8", info: "fa-info-circle opacitymedium"};
+	$("#tpcWhbCheckButton").on("click", function () {
+		var $res = $("#tpcWhbCheckResult").html("<span class=\"opacitymedium\">" + esc(M.Running) + "</span>");
+		cache = {};
+		Promise.all([check("printer", P.printerUrl), check("scale", P.scaleUrl), check("display", P.displayUrl)]).then(function (rows) {
+			var seen = {}, html = "<table class=\"noborder centpercent\">";
+			rows.forEach(function (r) {
+				html += "<tr class=\"oddeven\"><td class=\"titlefield\">" + esc(M[r[0]]) + "</td><td><span class=\"fa " + picto[r[1]] + " paddingright\"></span>" + esc(r[2]) + "</td></tr>";
+				if (r[3]) { seen[r[3]] = true; }
+			});
+			html += "</table>";
+			Object.keys(seen).forEach(function (s) { html = "<div class=\"marginbottomonly\"><span class=\"fa " + picto.ok + " paddingright\"></span>" + esc(s) + "</div>" + html; });
+			$res.html(html);
+		});
+	});
+})();
+</script>';
+	return $out;
+}

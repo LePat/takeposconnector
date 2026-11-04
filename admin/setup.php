@@ -145,19 +145,21 @@ $paramSections = array(
 		// product can ever be given fk_unit=2 (KG), so TakePOS never has a reason to ask for a
 		// weighing in the first place — exposed here since core doesn't surface it anywhere.
 		'PRODUCT_USE_UNITS' => array('type' => 'yesno', 'globalonly' => 1, 'help' => 'TakeposconnHelpProductUseUnits'),
-		'WEIGHINGSCALE_WEBSOCKET_URL'    => array('type' => 'text',   'placeholder' => 'ws://localhost:12212/serial/WEIGH', 'css' => 'minwidth500', 'mandatory' => 1, 'help' => 'TakeposconnHelpScaleUrl'),
+		'WEIGHINGSCALE_WEBSOCKET_URL'    => array('type' => 'text',   'placeholder' => 'ws://127.0.0.1:12212/serial/WEIGH', 'css' => 'minwidth500', 'mandatory' => 1, 'help' => 'TakeposconnHelpScaleUrl'),
 		'WEIGHINGSCALE_PROTOCOL'         => array('type' => 'select', 'choices' => $TField),
 	),
 	'TakeposconnSectionDisplay' => array(
 		// Same as TAKEPOS_CONNECTOR_TO_WHB_SCALE above, for the customer display.
 		'TAKEPOS_CONNECTOR_TO_WHB_CUSTOMER_DISPLAY' => array('type' => 'yesno', 'globalonly' => 1, 'help' => 'TakeposconnHelpWhbDisplay'),
-		'CUSTOMERDISPLAY_WEBSOCKET_URL'             => array('type' => 'text', 'placeholder' => 'ws://localhost:12212/serial/DISPLAY', 'css' => 'minwidth500', 'mandatory' => 1, 'help' => 'TakeposconnHelpDisplayUrl'),
+		'CUSTOMERDISPLAY_WEBSOCKET_URL'             => array('type' => 'text', 'placeholder' => 'ws://127.0.0.1:12212/serial/DISPLAY', 'css' => 'minwidth500', 'mandatory' => 1, 'help' => 'TakeposconnHelpDisplayUrl'),
 	),
 	'TakeposconnSectionPrinter' => array(
-		'DIRECTPRINTWHB_IPADDRESS'             => array('type' => 'text',   'placeholder' => 'localhost'),
+		// 127.0.0.1 rather than localhost: the WHB binds 127.0.0.1 only, and localhost may resolve
+		// to ::1 first. Placeholders = defaults set at activation = defaults of a fresh WHB config.
+		'DIRECTPRINTWHB_IPADDRESS'             => array('type' => 'text',   'placeholder' => '127.0.0.1'),
 		'DIRECTPRINTWHB_PORT'                  => array('type' => 'number', 'placeholder' => '12212'),
-		'DIRECTPRINTWHB_PRINTER_SERVICE_NAME'  => array('type' => 'text',   'placeholder' => '/printer'),
-		'DIRECTPRINTWHB_TPPRINTERID'           => array('type' => 'text',   'placeholder' => 'INVOICE'),
+		'DIRECTPRINTWHB_PRINTER_SERVICE_NAME'  => array('type' => 'text',   'placeholder' => '/printer', 'help' => 'TakeposconnHelpPrinterService'),
+		'DIRECTPRINTWHB_TPPRINTERID'           => array('type' => 'text',   'placeholder' => 'INVOICE', 'help' => 'TakeposconnHelpPrinterType'),
 		'TAKEPOS_TEMPLATE_TO_USE_FOR_INVOICES' => array('type' => 'select', 'choices' => $templates),
 		'TAKEPOS_INVOICE_LINE_DESC_MAX_LENGTH' => array('type' => 'number'),
 		'RECEIPT_PRINTER_NB_CHARACT_BY_LINE'   => array('type' => 'number'),
@@ -564,6 +566,10 @@ if ($action == 'edit') {
 if (empty($setupnotempty)) {
 	print '<br>'.$langs->trans("NothingToSetup");
 }
+
+// Checks the effective settings of this scope against the WHB actually running on this computer.
+print '<br>';
+print takeposconnectorWhbCheckHtml($langs, $scope);
 
 // Page end
 print dol_get_fiche_end();

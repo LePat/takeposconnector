@@ -173,6 +173,8 @@ class modTakeposConnector extends DolibarrModules
 			2 => array('DIRECTPRINTWHB_PORT', 'chaine', '12212', 'Default WHB port', 0),
 			3 => array('DIRECTPRINTWHB_PRINTER_SERVICE_NAME', 'chaine', '/printer', 'Default WHB printer service path', 0),
 			4 => array('WEIGHINGSCALE_PROTOCOL', 'chaine', 'none', 'Default weighing scale protocol', 0),
+			// Same type as the printer mapping a fresh WHB config is created with.
+			5 => array('DIRECTPRINTWHB_TPPRINTERID', 'chaine', 'INVOICE', 'Default WHB printer type (used with /printer)', 0),
 		);
 
 		// Some keys to add into the overwriting translation tables

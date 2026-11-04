@@ -9,6 +9,8 @@
 - Weighing scale: continuous weight transmission now works with the core "Weight" button (askForWeight was only defined for Dialog-06): the first stable, non-zero weight is used, with a clear message when the scale is missing or the weight is zero or unstable.
 - Receipt printing: the format sent to the Webapp-Hardware-Bridge now depends on the WebSocket: raw ESC/POS bytes for `/serial/<TYPE>`, JSON `{type, raw_content}` for `/printer` (system printer mapped to the type, `INVOICE` by default). Printing to `/printer` silently did nothing before.
 - Receipt printing: the default WebSocket name is now `/printer`; the former default `/print/INVOICE` did not exist in the WHB and is replaced when the module is reactivated.
+- Setup: defaults aligned with a fresh Webapp-Hardware-Bridge 1.0.3 config (host 127.0.0.1, port 12212, `/printer` with type `INVOICE`, `/serial/WEIGH`, `/serial/DISPLAY`, `/serial/TICKET`), with help on the printer WebSocket name and type.
+- Setup: new "Check with the WHB" button: from the till's browser, tells for the printer, the scale and the customer display whether the configured channel exists in the running WHB, whether a port/printer is selected and plugged in, or why the WHB can't be reached.
 
 ## 2.0
 
