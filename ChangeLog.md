@@ -14,6 +14,7 @@
 - Setup check: also warns when a scale or customer display is configured here but unused because of a switch (TakePOS "Weighing scale"/"Customer display" options, or "Route ... through WHB" off).
 - Per-terminal settings are now applied in the payment popup too (pay.php runs in its own iframe and fell back to the common settings, e.g. the total sent to the wrong customer display), and no longer depend on the browser sending a Referer.
 - Settings are picked up at the next page load (no more Ctrl+F5 / 1 hour wait), and each terminal gets its own cached script.
+- Fix: the customer display now shows the product when it is added again to a line already in the cart (TakePOS "group same products" option): the core sent two empty lines in that case.
 - Fix: a terminal without customer display no longer breaks the TakePOS page with "webSocketCustomerDisplay is not defined" when the core customer display option is on.
 
 ## 2.0

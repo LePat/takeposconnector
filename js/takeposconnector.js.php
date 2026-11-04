@@ -411,7 +411,35 @@ function tpcAssainirTexteAfficheur(texte) {
 		.replace(/['"\\]/g, '');
 }
 
-function tpcAssainirReponseInvoice(donnees) {
+// Regroupement des lignes (TAKEPOS_GROUP_SAME_PRODUCT) : quand le produit ajouté est déjà dans
+// le panier, invoice.php (core) fait un updateline() de la ligne existante et ne passe pas par la
+// branche qui remplit $CUSTOMER_DISPLAY_line1/2 : CustomerDisplay() envoie alors deux lignes vides
+// et l'afficheur n'affiche pas le produit. On complète les littéraux vides à partir de la tuile du
+// produit cliqué (libellé et prix TTC posés par le hook completeJSProductDisplay, au niveau de prix
+// du client). À retirer avec le reste du filet quand le core remplira ces lignes dans les deux cas.
+function tpcCompleterAfficheurRegroupement(donnees, url) {
+	if (url.indexOf('action=addline') === -1 || donnees.indexOf("var line1=''.substring(0,20);") === -1) {
+		return donnees;
+	}
+	var m = /[?&]idproduct=(\d+)/.exec(url);
+	if (!m) {
+		return donnees;
+	}
+	var $tuile = $('[id^="prodiv"]').filter(function () {
+		return String($(this).data('rowid')) === m[1];
+	}).first();
+	var libelle = $tuile.data('label');
+	var prix = parseFloat($tuile.data('price-ttc'));
+	if (!libelle) {
+		return donnees; // produit hors tuiles affichées (ex. code-barres) : comportement du core
+	}
+	return donnees
+		.replace("var line1=''.substring(0,20);", "var line1='" + tpcAssainirTexteAfficheur(String(libelle)) + "'.substring(0,20);")
+		.replace("var line2=''.substring(0,20);", "var line2='" + (isNaN(prix) ? '' : tpcFormaterNombre(prix, 2)) + "'.substring(0,20);");
+}
+
+function tpcAssainirReponseInvoice(donnees, url) {
+	donnees = tpcCompleterAfficheurRegroupement(donnees, url || '');
 	return donnees
 		.replace(/var line1='([\s\S]*?)'\.substring\(0,20\);line1=line1\.padEnd\(20\);/,
 			function (m, contenu) {
@@ -428,7 +456,7 @@ $.ajaxSetup({
 		if (typeof donnees !== 'string' || !this.url || this.url.indexOf('invoice.php') === -1) {
 			return donnees;
 		}
-		return tpcAssainirReponseInvoice(donnees);
+		return tpcAssainirReponseInvoice(donnees, this.url);
 	}
 });
 <?php } ?>
