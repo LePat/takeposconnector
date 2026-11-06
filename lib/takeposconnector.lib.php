@@ -81,7 +81,23 @@ function takeposconnectorAdminPrepareHead()
  *
  * Each parameter has a common value stored under its bare name (e.g. DIRECTPRINTWHB_PORT)
  * and an optional per-terminal override stored under the suffixed name (e.g. DIRECTPRINTWHB_PORT2).
- * A terminal that has no override (constant absent or empty) inherits the common value.
+ * A terminal that has no override (constant absent, empty or -1) inherits the common value.
+ *
+ * -1 counts as "no override": it's the empty choice of Dolibarr's selectarray(), which the
+ * core TakePOS terminal page (takepos/admin/terminal.php) saves into the same constants
+ * (e.g. TAKEPOS_TEMPLATE_TO_USE_FOR_INVOICES<n>) when the terminal had no value of its own.
+ * Taken as a real value, it pointed the receipt at a template that doesn't exist.
+ *
+ * @param 	mixed 	$value 		Value of the per-terminal constant (null if absent)
+ * @return 	bool 				True if the terminal really overrides the common value
+ */
+function takeposconnectorIsOverride($value)
+{
+	return $value !== null && $value !== '' && (string) $value !== '-1';
+}
+
+/**
+ * Get a terminal-aware configuration value (see takeposconnectorIsOverride()).
  *
  * @param 	string 	$name 		Bare constant name (the common value)
  * @param 	int 	$terminal 	Terminal index (0 = no specific terminal, returns the common value)
@@ -93,7 +109,7 @@ function takeposconnectorGetConf($name, $terminal = 0)
 
 	if ($terminal) {
 		$override = $name.$terminal;
-		if (isset($conf->global->$override) && $conf->global->$override !== '') {
+		if (takeposconnectorIsOverride($conf->global->$override ?? null)) {
 			return $conf->global->$override;
 		}
 	}
@@ -295,7 +311,7 @@ function takeposconnectorTerminalField($key, $commonKey, $type = 'text', $option
 {
 	global $conf, $langs;
 
-	$hasOverride = isset($conf->global->$key) && $conf->global->$key !== '';
+	$hasOverride = takeposconnectorIsOverride($conf->global->$key ?? null);
 	$commonVal = isset($conf->global->$commonKey) ? $conf->global->$commonKey : '';
 	$value = $hasOverride ? $conf->global->$key : $commonVal;
 	$disabled = $hasOverride ? '' : ' disabled';
@@ -361,7 +377,7 @@ function takeposconnectorSaveOverrideItem($item)
 	$override = GETPOST($key.'_override', 'int');
 	$value = GETPOST($key, 'alphanohtml');
 
-	if ($override && $value !== '') {
+	if ($override && takeposconnectorIsOverride($value)) {
 		$res = dolibarr_set_const($db, $key, $value, 'chaine', 0, '', $conf->entity);
 	} else {
 		$res = dolibarr_del_const($db, $key, $conf->entity);

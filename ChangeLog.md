@@ -2,6 +2,7 @@
 
 ## 2.1
 
+- Fix: saving a terminal in the TakePOS setup (core page) no longer breaks receipt printing on that terminal. The core page saves -1 (its empty choice) in the per-terminal receipt template when the terminal had none; the module took it as the template to use, printed with a template that doesn't exist and showed "Example" on its terminal tab. -1 now means "inherit the common value".
 - Setup: warns when some TakePOS hook contexts of the module are not registered (module updated without being reactivated), which silently disables the related features.
 - Free-price products: clicking a product whose price is 0 opens a popup asking the cashier for the price (per kg for a weighed product). The line is added at that price, weighed straight away if the product is sold by weight, and the customer display shows the typed price instead of 0.00. The module must be deactivated/reactivated once (new hook context).
 - Weighing scale: the "Weight" button on a selected line sends the scale the price of the line (typed or changed by hand) instead of the catalog price.
