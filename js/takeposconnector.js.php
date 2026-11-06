@@ -1178,6 +1178,15 @@ if (url.includes('/takepos/index.php') || url.includes('/compta/facture/card.php
 			});
 		});
 
+		// Vrai si l'action d'un bouton imprime le ticket de caisse (bouton « Ticket »
+		// du menu ou après paiement), quel que soit le mode d'impression du core.
+		// Ne correspond pas à l'envoi en cuisine (TakeposPrintingOrder), au ticket
+		// cadeau (PrintByBrowser(id, 1)), à l'impression « sans détails » (PrintBox)
+		// ni aux autres fonctions dont le nom contient « Print ».
+		function tpcEstImpressionTicket(onclick) {
+			return /^\s*(PrintByBrowser|PrintByESCPOS|PrintByESCPOSOld|PrintHTMLToSlashPrint|TakeposPrinting|DolibarrTakeposPrinting|TakeposConnector)\(\s*[^,()]*\)\s*;?\s*$/.test(onclick);
+		}
+
 		$(document).ready(function() {
 			// Selectionne le noeud dont les mutations seront observées
 			var targetNode = document.getElementById("poslines");
@@ -1198,24 +1207,17 @@ if (url.includes('/takepos/index.php') || url.includes('/compta/facture/card.php
 					// Substitution des fonctions Javascript pour les boutons d'action
 					var buttons = document.querySelectorAll(".actionbutton, .actionbuttondisabled");
 					for (var button of buttons) {
-						if (button["attributes"]["onclick"].value.includes("Print") ||
-							button["attributes"]["onclick"].value.includes("DolibarrTakeposPrinting") ||
-							button["attributes"]["onclick"].value.includes("TakeposConnector") ||
-							button["attributes"]["onclick"].value.includes("TakeposPrintingOrder") ||
-							button["attributes"]["onclick"].value.includes("TakeposPrinting") ||
-							button["attributes"]["onclick"].value.includes("PrintByESCPOSOld") ||
-							button["attributes"]["onclick"].value.includes("PrintByBrowser")) {
-							button["attributes"]["onclick"].value = "DirectPrintWHBDolibarrTakeposPrinting(placeid);";
+						var onclick = button.getAttribute("onclick") || "";
+						if (tpcEstImpressionTicket(onclick)) {
+							button.setAttribute("onclick", "DirectPrintWHBDolibarrTakeposPrinting(placeid);");
 						}
-						if (button["attributes"]["onclick"].value.includes("DolibarrOpenDrawer")) {
-							button["attributes"]["onclick"].value = "DirectPrintWHBDolibarrOpenDrawer();";
+						if (onclick.includes("DolibarrOpenDrawer")) {
+							button.setAttribute("onclick", "DirectPrintWHBDolibarrOpenDrawer();");
 						}
-						<?php if ($conf->global->MAIN_MODULE_TAKEPOSASORDER) { ?>
+						<?php if (getDolGlobalString('MAIN_MODULE_TAKEPOSASORDER')) { ?>
 						// Activer ou désactiver le bouton SAVE_AS_ORDER
-						//console.log("button event: " + button["attributes"]["onclick"].value);
-						if (button["attributes"]["onclick"].value.includes("SaveAsCommand();") ||
-							button["attributes"]["onclick"].value.includes("DirectPayment();")) {
-							if ($("#tablelines")[0].tBodies[0].rows[1].childNodes[0].innerHTML.includes("<?php echo $langs->trans("Empty"); ?>")) {
+						if (onclick.includes("SaveAsCommand();") || onclick.includes("DirectPayment();")) {
+							if ($("#tablelines")[0].tBodies[0].rows[1].childNodes[0].innerHTML.includes("<?php echo dol_escape_js($langs->trans("Empty")); ?>")) {
 								button.disabled = true;
 								button.classList.remove("actionbutton");
 								button.classList.add("actionbuttondisabled");
@@ -1227,19 +1229,19 @@ if (url.includes('/takepos/index.php') || url.includes('/compta/facture/card.php
 						}
 						<?php } ?>
 					}
-					// Substitution pour le bouton d'impression après paiement
-					var buttonPrint = document.getElementById("buttonprint");
-					if (buttonPrint != null && (
-							buttonPrint["attributes"]["onclick"].value.includes("Print") ||
-							buttonPrint["attributes"]["onclick"].value.includes("DolibarrTakeposPrinting") ||
-							buttonPrint["attributes"]["onclick"].value.includes("TakeposConnector") ||
-							buttonPrint["attributes"]["onclick"].value.includes("TakeposPrintingOrder") ||
-							buttonPrint["attributes"]["onclick"].value.includes("TakeposPrinting") ||
-							buttonPrint["attributes"]["onclick"].value.includes("PrintByESCPOSOld") ||
-							buttonPrint["attributes"]["onclick"].value.includes("PrintByBrowser"))) {
-						buttonPrint["attributes"]["onclick"].value = "DirectPrintWHBDolibarrTakeposPrinting(placeid);";
-						buttonPrint.setAttribute("class", "butAction");
-						buttonPrint.nextElementSibling.setAttribute("class", "butAction");
+					// Substitution pour le bouton d'impression après paiement. Le core
+					// donne le même id "buttonprint" à plusieurs boutons (ticket, « sans
+					// détails », ticket cadeau, créer un avoir) : seul celui du ticket
+					// est envoyé au WHB, les autres gardent leur action d'origine.
+					var buttonsPrint = document.querySelectorAll('[id="buttonprint"]');
+					for (var buttonPrint of buttonsPrint) {
+						if (tpcEstImpressionTicket(buttonPrint.getAttribute("onclick") || "")) {
+							buttonPrint.setAttribute("onclick", "DirectPrintWHBDolibarrTakeposPrinting(placeid);");
+							buttonPrint.setAttribute("class", "butAction");
+							if (buttonPrint.nextElementSibling) {
+								buttonPrint.nextElementSibling.setAttribute("class", "butAction");
+							}
+						}
 					}
 				}
 			};

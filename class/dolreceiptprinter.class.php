@@ -573,6 +573,21 @@ class dolReceiptPrinter extends Printer
 	}
 
 	/**
+	 *  Escape a value substituted into the receipt template ({dol_value_xxx}).
+	 *  The template is parsed as XML once {} are turned into <>: a raw "&" or "<"
+	 *  in a value (company, customer or vendor name...) made the parser stop there
+	 *  and the rest of the receipt was not printed. Braces are escaped too, since
+	 *  they would become tags. The parser decodes the entities back.
+	 *
+	 *  @param	mixed	$value	Value to insert
+	 *  @return	string			Value safe to insert in the template
+	 */
+	private function templateValue($value)
+	{
+		return str_replace(array('{', '}'), array('&#123;', '&#125;'), htmlspecialchars((string) $value, ENT_XML1 | ENT_QUOTES, 'UTF-8'));
+	}
+
+	/**
 	 *  Pad or truncate a string to an exact display width, counted in characters
 	 *  (mb_strlen) rather than bytes (strlen/str_pad). A ticket column built with the
 	 *  byte-based str_pad()/substr() ends up too wide by one byte per multi-byte UTF-8
@@ -613,47 +628,53 @@ class dolReceiptPrinter extends Printer
 		$error = 0;
 		$ret = $this->loadTemplate($templateid);
 
-		// tags to replace with their value before parsing (dol_value_xxx)
-		$this->template = str_replace('{dol_value_object_id}', $object->id, $this->template);
-		$this->template = str_replace('{dol_value_object_ref}', $object->ref, $this->template);
-		//$this->template = str_replace('<dol_value_object_points>', $object->points, $this->template);
-		$this->template = str_replace('{dol_value_date}', dol_print_date($object->date, 'day'), $this->template);
-		$this->template = str_replace('{dol_value_date_time}', dol_print_date($object->date, 'dayhour'), $this->template);
-		$this->template = str_replace('{dol_value_year}', dol_print_date($object->date, '%Y'), $this->template);
-		$this->template = str_replace('{dol_value_month_letters}', $langs->trans("Month".dol_print_date($object->date, '%m')), $this->template);
-		$this->template = str_replace('{dol_value_month}', dol_print_date($object->date, '%m'), $this->template);
-		$this->template = str_replace('{dol_value_day}', dol_print_date($object->date, '%d'), $this->template);
-		$this->template = str_replace('{dol_value_day_letters}', $langs->trans("Day".dol_print_date($object->date, '%m')[1]), $this->template);
-		$this->template = str_replace('{dol_value_currentdate}', dol_print_date(dol_now(), 'dayhour'), $this->template);
+		// The template text itself is parsed as XML too (tags are written {...}):
+		// escape a raw "&" (not already an entity), "<" and ">" typed in it, e.g.
+		// "Merci & à bientôt", which would otherwise truncate the receipt there.
+		$this->template = preg_replace('/&(?!#?[a-zA-Z0-9]+;)/', '&amp;', (string) $this->template);
+		$this->template = str_replace(array('<', '>'), array('&lt;', '&gt;'), $this->template);
 
-		$this->template = str_replace('{dol_value_customer_firstname}', $object->thirdparty->firstname, $this->template);
-		$this->template = str_replace('{dol_value_customer_lastname}', $object->thirdparty->lastname, $this->template);
-		$this->template = str_replace('{dol_value_customer_mail}', $object->thirdparty->email, $this->template);
-		$this->template = str_replace('{dol_value_customer_phone}', $object->thirdparty->phone, $this->template);
+		// tags to replace with their value before parsing (dol_value_xxx)
+		$this->template = str_replace('{dol_value_object_id}', $this->templateValue($object->id), $this->template);
+		$this->template = str_replace('{dol_value_object_ref}', $this->templateValue($object->ref), $this->template);
+		//$this->template = str_replace('<dol_value_object_points>', $object->points, $this->template);
+		$this->template = str_replace('{dol_value_date}', $this->templateValue(dol_print_date($object->date, 'day')), $this->template);
+		$this->template = str_replace('{dol_value_date_time}', $this->templateValue(dol_print_date($object->date, 'dayhour')), $this->template);
+		$this->template = str_replace('{dol_value_year}', $this->templateValue(dol_print_date($object->date, '%Y')), $this->template);
+		$this->template = str_replace('{dol_value_month_letters}', $this->templateValue($langs->trans("Month".dol_print_date($object->date, '%m'))), $this->template);
+		$this->template = str_replace('{dol_value_month}', $this->templateValue(dol_print_date($object->date, '%m')), $this->template);
+		$this->template = str_replace('{dol_value_day}', $this->templateValue(dol_print_date($object->date, '%d')), $this->template);
+		$this->template = str_replace('{dol_value_day_letters}', $this->templateValue($langs->trans("Day".dol_print_date($object->date, '%m')[1])), $this->template);
+		$this->template = str_replace('{dol_value_currentdate}', $this->templateValue(dol_print_date(dol_now(), 'dayhour')), $this->template);
+
+		$this->template = str_replace('{dol_value_customer_firstname}', $this->templateValue($object->thirdparty->firstname), $this->template);
+		$this->template = str_replace('{dol_value_customer_lastname}', $this->templateValue($object->thirdparty->lastname), $this->template);
+		$this->template = str_replace('{dol_value_customer_mail}', $this->templateValue($object->thirdparty->email), $this->template);
+		$this->template = str_replace('{dol_value_customer_phone}', $this->templateValue($object->thirdparty->phone), $this->template);
 		//$this->template = str_replace('<dol_value_customer_mobile>', $object->thirdparty->mobile, $this->template);
-		$this->template = str_replace('{dol_value_customer_tax_number}', $object->thirdparty->tva_intra, $this->template);
+		$this->template = str_replace('{dol_value_customer_tax_number}', $this->templateValue($object->thirdparty->tva_intra), $this->template);
 		//$this->template = str_replace('<dol_value_customer_account_balance>', $object->customer_account_balance, $this->template);
 		//$this->template = str_replace('<dol_value_customer_points>', $object->customer_points, $this->template);
 
-		$this->template = str_replace('{dol_value_mysoc_name}', $mysoc->name, $this->template);
-		$this->template = str_replace('{dol_value_mysoc_address}', $mysoc->address, $this->template);
-		$this->template = str_replace('{dol_value_mysoc_zip}', $mysoc->zip, $this->template);
-		$this->template = str_replace('{dol_value_mysoc_town}', $mysoc->town, $this->template);
-		$this->template = str_replace('{dol_value_mysoc_mail}', $mysoc->email, $this->template);
-		$this->template = str_replace('{dol_value_mysoc_phone}', $mysoc->phone, $this->template);
-		$this->template = str_replace('{dol_value_mysoc_phone_mobile}', $mysoc->phone_mobile, $this->template);
-		$this->template = str_replace('{dol_value_mysoc_phone_perso}', $mysoc->phone_perso, $this->template);
-		$this->template = str_replace('{dol_value_mysoc_phone_pro}', $mysoc->phone_pro, $this->template);
-		$this->template = str_replace('{dol_value_mysoc_url}', $mysoc->url, $this->template);
-		$this->template = str_replace('{dol_value_mysoc_country}', $mysoc->country, $this->template);
-		$this->template = str_replace('{dol_value_mysoc_idprof1}', $mysoc->idprof1, $this->template);
-		$this->template = str_replace('{dol_value_mysoc_idprof2}', $mysoc->idprof2, $this->template);
-		$this->template = str_replace('{dol_value_mysoc_idprof3}', $mysoc->idprof3, $this->template);
-		$this->template = str_replace('{dol_value_mysoc_idprof4}', $mysoc->idprof4, $this->template);
-		$this->template = str_replace('{dol_value_mysoc_idprof5}', $mysoc->idprof5, $this->template);
-		$this->template = str_replace('{dol_value_mysoc_idprof6}', $mysoc->idprof6, $this->template);
-		$this->template = str_replace('{dol_value_mysoc_tva_intra}', $mysoc->tva_intra, $this->template);
-		$this->template = str_replace('{dol_value_mysoc_capital}', $mysoc->capital, $this->template);
+		$this->template = str_replace('{dol_value_mysoc_name}', $this->templateValue($mysoc->name), $this->template);
+		$this->template = str_replace('{dol_value_mysoc_address}', $this->templateValue($mysoc->address), $this->template);
+		$this->template = str_replace('{dol_value_mysoc_zip}', $this->templateValue($mysoc->zip), $this->template);
+		$this->template = str_replace('{dol_value_mysoc_town}', $this->templateValue($mysoc->town), $this->template);
+		$this->template = str_replace('{dol_value_mysoc_mail}', $this->templateValue($mysoc->email), $this->template);
+		$this->template = str_replace('{dol_value_mysoc_phone}', $this->templateValue($mysoc->phone), $this->template);
+		$this->template = str_replace('{dol_value_mysoc_phone_mobile}', $this->templateValue($mysoc->phone_mobile), $this->template);
+		$this->template = str_replace('{dol_value_mysoc_phone_perso}', $this->templateValue($mysoc->phone_perso), $this->template);
+		$this->template = str_replace('{dol_value_mysoc_phone_pro}', $this->templateValue($mysoc->phone_pro), $this->template);
+		$this->template = str_replace('{dol_value_mysoc_url}', $this->templateValue($mysoc->url), $this->template);
+		$this->template = str_replace('{dol_value_mysoc_country}', $this->templateValue($mysoc->country), $this->template);
+		$this->template = str_replace('{dol_value_mysoc_idprof1}', $this->templateValue($mysoc->idprof1), $this->template);
+		$this->template = str_replace('{dol_value_mysoc_idprof2}', $this->templateValue($mysoc->idprof2), $this->template);
+		$this->template = str_replace('{dol_value_mysoc_idprof3}', $this->templateValue($mysoc->idprof3), $this->template);
+		$this->template = str_replace('{dol_value_mysoc_idprof4}', $this->templateValue($mysoc->idprof4), $this->template);
+		$this->template = str_replace('{dol_value_mysoc_idprof5}', $this->templateValue($mysoc->idprof5), $this->template);
+		$this->template = str_replace('{dol_value_mysoc_idprof6}', $this->templateValue($mysoc->idprof6), $this->template);
+		$this->template = str_replace('{dol_value_mysoc_tva_intra}', $this->templateValue($mysoc->tva_intra), $this->template);
+		$this->template = str_replace('{dol_value_mysoc_capital}', $this->templateValue($mysoc->capital), $this->template);
 
 		// Vendor = seller stamped on the invoice by the takeposfacade seller buttons
 		// (extrafield takeposfacade_seller) when present, else the logged-in user.
@@ -670,9 +691,9 @@ class dolReceiptPrinter extends Printer
 				$vendor = $seller;
 			}
 		}
-		$this->template = str_replace('{dol_value_vendor_firstname}', $vendor->firstname, $this->template);
-		$this->template = str_replace('{dol_value_vendor_lastname}', $vendor->lastname, $this->template);
-		$this->template = str_replace('{dol_value_vendor_mail}', $vendor->email, $this->template);
+		$this->template = str_replace('{dol_value_vendor_firstname}', $this->templateValue($vendor->firstname), $this->template);
+		$this->template = str_replace('{dol_value_vendor_lastname}', $this->templateValue($vendor->lastname), $this->template);
+		$this->template = str_replace('{dol_value_vendor_mail}', $this->templateValue($vendor->email), $this->template);
 
 		// parse template
 		$this->template = str_replace("{", "<", $this->template);

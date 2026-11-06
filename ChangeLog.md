@@ -17,6 +17,9 @@
 - Per-terminal settings are now applied in the payment popup too (pay.php runs in its own iframe and fell back to the common settings, e.g. the total sent to the wrong customer display), and no longer depend on the browser sending a Referer.
 - Settings are picked up at the next page load (no more Ctrl+F5 / 1 hour wait), and each terminal gets its own cached script.
 - Setup: new "Webapp-Hardware-Bridge token" setting (common, overridable per terminal), for a WHB with authentication enabled: appended to the printer, scale and display WebSockets and used by the "Check with the WHB" button, which now tells a missing token from a rejected one.
+- Fix: a "&" or "<" in a value printed on the receipt (company, customer or vendor name, address...) or typed in the receipt template no longer cuts the receipt at that point: everything after it used to be missing.
+- Fix: "Send order to kitchen" (bar/restaurant) printed the customer receipt instead of the kitchen order. Only the receipt buttons are now sent to the Webapp-Hardware-Bridge; "Print without details" and "Gift receipt" keep their own action.
+- Fix: a TakePOS button without onclick (added by another module) stopped the redirection of the print and cash drawer buttons to the Webapp-Hardware-Bridge.
 - Fix: the first receipt printed after payment no longer says "DUPLICATA (no N)" when N temporary receipts were printed before it: like TakePOS, only receipts of a paid invoice increase the print counter.
 - Fix: the customer display now shows the product when it is added again to a line already in the cart (TakePOS "group same products" option): the core sent two empty lines in that case.
 - Fix: a terminal without customer display no longer breaks the TakePOS page with "webSocketCustomerDisplay is not defined" when the core customer display option is on.
