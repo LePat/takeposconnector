@@ -717,13 +717,19 @@ class dolReceiptPrinter extends Printer
 						$this->printer->text((string) ($vals[$tplline]['value'] ?? ''));
 						break;
 					case 'DOL_VALUE_OBJECT_STATUS':
-						// Increase counter by 1 ici car ce n'est plus fait dans le blockedlog/ajax/block-add.php comme avant
-						global $db;
-						$sql = "UPDATE ".MAIN_DB_PREFIX."facture SET pos_print_counter = pos_print_counter + 1";
-						$sql .= " WHERE rowid = ".((int) $object->id);
-						$db->query($sql);
-
-						$print_counter = $object->pos_print_counter + 1;
+						// Compteur d'impressions incrémenté ici (plus par blockedlog/ajax/block-add.php
+						// comme avant), mais seulement pour une facture payée, comme takepos/receipt.php
+						// (core) : les tickets provisoires imprimés avant le paiement ne comptent pas,
+						// sinon le premier ticket payé sortait en « DUPLICATA (n° N) », N = nombre de
+						// tickets provisoires imprimés avant lui.
+						$print_counter = (int) $object->pos_print_counter;
+						if ($object->status == $object::STATUS_CLOSED) {
+							global $db;
+							$sql = "UPDATE ".MAIN_DB_PREFIX."facture SET pos_print_counter = pos_print_counter + 1";
+							$sql .= " WHERE rowid = ".((int) $object->id);
+							$db->query($sql);
+							$print_counter++;
+						}
 						$isADuplicata = ($print_counter >= 2);
 						if ($object->status == $object::STATUS_CLOSED) {
 							if ($isADuplicata) {
