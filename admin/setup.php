@@ -319,6 +319,9 @@ print load_fiche_titre($langs->trans($page_name), $linkback, 'title_setup');
 $head = takeposconnectorAdminPrepareHead();
 print dol_get_fiche_head($head, 'scope'.$scope, $langs->trans($page_name), -1, "fa-network-wired");
 
+// Hook contexts declared but not registered (module updated without reactivation)
+print takeposconnectorHooksWarning($db, $langs);
+
 $htmltext = $langs->trans('TakeposconnRequiresWHB').' ';
 $htmltext .= '<a target="_blank" href="https://github.com/LePat/webapp-hardware-bridge/releases">'.$langs->trans('TakeposconnDownloadWHB').'</a>';
 print info_admin($htmltext, 0, 0, 'warning');

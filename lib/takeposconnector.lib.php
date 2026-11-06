@@ -577,3 +577,28 @@ function takeposconnectorWhbUrl($url, $terminal = 0)
 	}
 	return $url.(strpos($url, '?') === false ? '?' : '&').'token='.rawurlencode($token);
 }
+
+/**
+ * Warning shown on the setup page when hook contexts declared by the module descriptor
+ * are not registered in the database (MAIN_MODULE_TAKEPOSCONNECTOR_HOOKS). Dolibarr only
+ * writes them when the module is activated: a module updated (or copied) without being
+ * reactivated keeps the old list, and its hook class is silently never called there.
+ *
+ * @param	DoliDB		$db		Database handler
+ * @param	Translate	$langs	Output language
+ * @return	string				HTML warning, or '' when everything is registered
+ */
+function takeposconnectorHooksWarning($db, $langs)
+{
+	global $conf;
+
+	require_once dol_buildpath('/takeposconnector/core/modules/modTakeposConnector.class.php');
+	$descriptor = new modTakeposConnector($db);
+	$declared = (array) ($descriptor->module_parts['hooks']['data'] ?? array());
+	$registered = (array) ($conf->modules_parts['hooks']['takeposconnector'] ?? array());
+	$missing = array_diff($declared, $registered);
+	if (empty($missing)) {
+		return '';
+	}
+	return info_admin($langs->trans('ModuleHooksNotRegistered', implode(', ', $missing)), 0, 0, 'warning');
+}

@@ -105,3 +105,4 @@ TakeposconnWhbCheckOriginNotAllowed = WHB läuft unter %s, lehnt aber dieses Dol
 DIRECTPRINTWHB_TOKEN = Token der Webapp-Hardware-Bridge
 TakeposconnHelpWhbToken = Nur nötig, wenn die Authentifizierung im WHB dieses Rechners aktiviert ist (Enable authentication). Wird an die WebSockets von Drucker, Waage und Anzeige angehängt (?token=...) und vom Button „Mit dem WHB prüfen“ verwendet. Jede Kasse hat ihren eigenen WHB, daher pro Terminal einstellbar.
 TakeposconnWhbCheckTokenRejected = WHB läuft unter %s, lehnt aber den eingetragenen Token ab: Prüfen Sie, ob er dem Token in der Weboberfläche des WHB dieses Rechners entspricht.
+ModuleHooksNotRegistered = Dieses Modul ist in einige TakePOS-Seiten (%s) nicht eingebunden: seine Funktionen sind dort nicht aktiv. Das passiert, wenn das Modul aktualisiert, aber nicht neu aktiviert wurde. Deaktivieren und reaktivieren Sie das Modul unter Einstellungen → Module.

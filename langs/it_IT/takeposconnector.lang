@@ -105,3 +105,4 @@ TakeposconnWhbCheckOriginNotAllowed = WHB avviato su %s ma rifiuta questo Doliba
 DIRECTPRINTWHB_TOKEN = Token del Webapp-Hardware-Bridge
 TakeposconnHelpWhbToken = Solo se l'autenticazione è attivata nel WHB di questo computer (Enable authentication). Aggiunto ai WebSocket di stampante, bilancia e display (?token=...) e usato dal pulsante «Verifica con il WHB». Ogni cassa ha il proprio WHB, quindi può essere definito per terminale.
 TakeposconnWhbCheckTokenRejected = WHB avviato su %s ma rifiuta il token inserito: verificare che corrisponda al token dell'interfaccia web del WHB di questo computer.
+ModuleHooksNotRegistered = Questo modulo non è agganciato ad alcune pagine di TakePOS (%s): le sue funzioni lì non sono attive. Succede quando il modulo è stato aggiornato senza essere riattivato. Disattivare e riattivare il modulo in Impostazioni → Moduli per correggere.
