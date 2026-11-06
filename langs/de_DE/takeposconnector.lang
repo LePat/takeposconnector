@@ -100,5 +100,8 @@ TakeposconnWhbCheckCoreScaleOff = Die Waage ist in TakePOS nicht aktiviert (Take
 TakeposconnWhbCheckWhbScaleOff = „Waage über WHB routen“ ist auf dieser Seite deaktiviert: TakePOS verwendet seinen früheren HTTP-Aufruf statt dieses WebSockets.
 TakeposconnWhbCheckCoreDisplayOff = Die Kundenanzeige ist in TakePOS nicht aktiviert (TakePOS-Einrichtung, Reiter Beleg, „Kundenanzeige“): Die Verbindung ist offen, aber es wird nichts gesendet.
 TakeposconnWhbCheckWhbDisplayOff = „Kundendisplay über WHB routen“ ist auf dieser Seite deaktiviert: TakePOS verwendet seinen früheren HTTP-Aufruf statt dieses WebSockets.
-TakeposconnWhbCheckAuthRequired = WHB läuft unter %s, aber die Authentifizierung ist aktiviert: Die Prüfung kann seine Konfiguration nicht lesen, und die Kasse muss den Token angeben.
+TakeposconnWhbCheckAuthRequired = WHB läuft unter %s, aber die Authentifizierung ist aktiviert: Tragen Sie seinen Token unter „Token der Webapp-Hardware-Bridge“ ein (oben auf dieser Seite).
 TakeposconnWhbCheckOriginNotAllowed = WHB läuft unter %s, lehnt aber dieses Dolibarr ab: Fügen Sie %s in seiner Weboberfläche unter „Allowed origins“ hinzu.
+DIRECTPRINTWHB_TOKEN = Token der Webapp-Hardware-Bridge
+TakeposconnHelpWhbToken = Nur nötig, wenn die Authentifizierung im WHB dieses Rechners aktiviert ist (Enable authentication). Wird an die WebSockets von Drucker, Waage und Anzeige angehängt (?token=...) und vom Button „Mit dem WHB prüfen“ verwendet. Jede Kasse hat ihren eigenen WHB, daher pro Terminal einstellbar.
+TakeposconnWhbCheckTokenRejected = WHB läuft unter %s, lehnt aber den eingetragenen Token ab: Prüfen Sie, ob er dem Token in der Weboberfläche des WHB dieses Rechners entspricht.

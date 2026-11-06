@@ -206,6 +206,13 @@ function takeposconnectorSetupBuildItem($formSetup, $langs, $scope, $scopeSuffix
 			$item->setAsNumber();
 		} elseif ($def['type'] == 'yesno') {
 			$item->setAsYesNo();
+		} elseif ($def['type'] == 'genericpassword') {
+			// Masked on display; setAsGenericPassword() (no Dolibarr password rules) may be missing on old versions.
+			if (method_exists($item, 'setAsGenericPassword')) {
+				$item->setAsGenericPassword();
+			} else {
+				$item->setAsString();
+			}
 		}
 	} else {
 		// Terminal parameters: inherit the common value or define a specific one. The override
@@ -259,6 +266,13 @@ function takeposconnectorSetupPrintItem($formSetup, $scope, $key, $base, $def)
 			$options['placeholder'] = $def['placeholder'];
 		}
 		$item->fieldInputOverride = takeposconnectorTerminalField($key, $base, $def['type'], $options);
+	} elseif ($def['type'] == 'genericpassword') {
+		// Core password input is required="required" (would make the token mandatory) and has no
+		// autocomplete hint (the browser may fill in the Dolibarr login password). Own input in
+		// edit mode; the item type still masks the value in view mode.
+		global $conf;
+		$value = isset($conf->global->$key) ? $conf->global->$key : '';
+		$item->fieldInputOverride = '<input type="password" class="flat minwidth200" name="'.$key.'" id="'.$key.'" value="'.dol_escape_htmltag((string) $value).'" autocomplete="new-password">';
 	}
 
 	print $formSetup->generateLineOutput($item, true);
@@ -299,9 +313,11 @@ function takeposconnectorTerminalField($key, $commonKey, $type = 'text', $option
 		}
 		$out .= '</select>';
 	} else {
-		$inputType = ($type == 'number') ? 'number' : 'text';
+		$inputType = ($type == 'number') ? 'number' : (($type == 'genericpassword') ? 'password' : 'text');
 		$placeholder = empty($options['placeholder']) ? '' : ' placeholder="'.dol_escape_htmltag($options['placeholder']).'"';
-		$out .= '<input type="'.$inputType.'" class="'.$cssClass.'" name="'.$key.'" id="'.$fieldId.'" value="'.dol_escape_htmltag((string) $value).'"'.$placeholder.$disabled.'>';
+		// new-password: keeps the browser from filling in the Dolibarr login password here.
+		$autocomplete = ($type == 'genericpassword') ? ' autocomplete="new-password"' : '';
+		$out .= '<input type="'.$inputType.'" class="'.$cssClass.'" name="'.$key.'" id="'.$fieldId.'" value="'.dol_escape_htmltag((string) $value).'"'.$placeholder.$autocomplete.$disabled.'>';
 	}
 
 	return $out;
@@ -401,6 +417,8 @@ function takeposconnectorWhbCheckHtml($langs, $scope)
 		// Same defaults as js/takeposconnector.js.php.
 		'printerUrl' => ($secure ? 'wss://' : 'ws://').($host ? $host : '127.0.0.1').':'.($port ? $port : '12212').($service ? $service : '/printer'),
 		'printerType' => $type ? $type : 'INVOICE',
+		// Sent as "Authorization: Bearer" to the WHB HTTP API (allowed by its CORS preflight).
+		'token' => takeposconnectorGetConf('DIRECTPRINTWHB_TOKEN', $scope),
 		'scaleUrl' => takeposconnectorGetConf('WEIGHINGSCALE_WEBSOCKET_URL', $scope),
 		'displayUrl' => takeposconnectorGetConf('CUSTOMERDISPLAY_WEBSOCKET_URL', $scope),
 		// Device configured here but never used, because of a switch elsewhere (all global
@@ -422,7 +440,7 @@ function takeposconnectorWhbCheckHtml($langs, $scope)
 	}
 	$keys = array('Reachable', 'Unreachable', 'NotConfigured', 'PrinterMapped', 'PrinterDefault', 'PrinterNoMapping',
 		'PrinterDisabled', 'SerialOk', 'SerialNoPort', 'SerialPortAbsent', 'SerialMissing', 'SerialDisabled',
-		'TestChannel', 'UnknownChannel', 'Running', 'AuthRequired', 'OriginNotAllowed');
+		'TestChannel', 'UnknownChannel', 'Running', 'AuthRequired', 'TokenRejected', 'OriginNotAllowed');
 	$msg = array();
 	foreach ($keys as $k) {
 		$msg[$k] = $langs->transnoentitiesnoconv('TakeposconnWhbCheck'.$k);
@@ -449,7 +467,9 @@ function takeposconnectorWhbCheckHtml($langs, $scope)
 	var cache = {};
 	function whb(base) {
 		if (!cache[base]) {
-			var get = function (p) { return fetch(base + p, {cache: "no-store"}).then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.json(); }); };
+			var opts = {cache: "no-store"};
+			if (P.token) { opts.headers = {"Authorization": "Bearer " + P.token}; }
+			var get = function (p) { return fetch(base + p, opts).then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.json(); }); };
 			cache[base] = Promise.all([get("/system/version.json"), get("/config.json"), get("/system/serials.json")])
 				.then(function (r) { return {version: r[0], config: r[1], ports: r[2].map(function (p) { return p.name; })}; });
 		}
@@ -488,7 +508,7 @@ function takeposconnectorWhbCheckHtml($langs, $scope)
 		}, function (e) {
 			// Réponse HTTP du whb (il est donc lancé) : 401 = authentification activée,
 			// 403 = origine de ce Dolibarr absente de server.allowedOrigins. Sinon : injoignable.
-			if (e && e.message === "401") { return [kind, "warning", fmt(M.AuthRequired, u.base)]; }
+			if (e && e.message === "401") { return [kind, P.token ? "error" : "warning", fmt(P.token ? M.TokenRejected : M.AuthRequired, u.base)]; }
 			if (e && e.message === "403") { return [kind, "error", fmt(M.OriginNotAllowed, u.base, window.location.origin)]; }
 			return [kind, "error", fmt(M.Unreachable, u.base, u.base)];
 		});
@@ -538,4 +558,22 @@ function takeposconnectorJsStamp()
 	ksort($values);
 
 	return substr(md5(serialize($values)), 0, 10);
+}
+
+/**
+ * WebSocket URL of a WHB channel with the WHB authentication token of the terminal appended
+ * (?token=..., as expected by the WHB when its authentication is enabled), unless the URL
+ * already carries one (typed by hand in a scale/display URL before this setting existed).
+ *
+ * @param	string	$url		ws(s)://host:port/channel
+ * @param	int		$terminal	Terminal (0 = common value)
+ * @return	string				URL to open
+ */
+function takeposconnectorWhbUrl($url, $terminal = 0)
+{
+	$token = takeposconnectorGetConf('DIRECTPRINTWHB_TOKEN', $terminal);
+	if ($url === '' || $token === '' || preg_match('/[?&]token=/', $url)) {
+		return $url;
+	}
+	return $url.(strpos($url, '?') === false ? '?' : '&').'token='.rawurlencode($token);
 }

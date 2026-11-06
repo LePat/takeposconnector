@@ -363,7 +363,7 @@ function WebSocketSerial(options) {
 <?php if ($tpcHasDisplay) { ?>
 const webSocketCustomerDisplay = new WebSocketSerial({
 	cle: 'display',
-	url: '<?php echo takeposconnectorGetConf('CUSTOMERDISPLAY_WEBSOCKET_URL', $terminaltouse); ?>'
+	url: <?php echo json_encode(takeposconnectorWhbUrl(takeposconnectorGetConf('CUSTOMERDISPLAY_WEBSOCKET_URL', $terminaltouse), $terminaltouse)); ?>
 });
 tpcAppareils['display'] = webSocketCustomerDisplay;
 <?php } else { ?>
@@ -621,7 +621,7 @@ var webSocketWeight;
 <?php if ($tpcHasScale) { ?>
 webSocketWeight = new WebSocketWeigh({
 	cle: 'scale',
-	url: '<?php echo takeposconnectorGetConf('WEIGHINGSCALE_WEBSOCKET_URL', $terminaltouse); ?>',
+	url: <?php echo json_encode(takeposconnectorWhbUrl(takeposconnectorGetConf('WEIGHINGSCALE_WEBSOCKET_URL', $terminaltouse), $terminaltouse)); ?>,
 	onUpdate: function (weight, stable) {
 		globalWeight = weight;
 		globalWeightStable = stable;
@@ -1089,14 +1089,11 @@ if (url.includes('/takepos/index.php') || url.includes('/compta/facture/card.php
 
 	var printService = new WebSocketPrinter({
 		cle: 'printer',
-		url: "<?php echo $ws;
+		url: <?php
 		$ipaddress = takeposconnectorGetConf('DIRECTPRINTWHB_IPADDRESS', $terminaltouse);
-		echo $ipaddress ? $ipaddress : "127.0.0.1";
-		echo ":";
 		$port = takeposconnectorGetConf('DIRECTPRINTWHB_PORT', $terminaltouse);
-		echo $port ? $port : "12212";
 		$servicename = takeposconnectorGetConf('DIRECTPRINTWHB_PRINTER_SERVICE_NAME', $terminaltouse);
-		echo $servicename ? $servicename : "/printer"; ?>",
+		echo json_encode(takeposconnectorWhbUrl($ws.($ipaddress ? $ipaddress : "127.0.0.1").":".($port ? $port : "12212").($servicename ? $servicename : "/printer"), $terminaltouse)); ?>,
 
 		onConnect: function () {
 			// L'état est désormais visible via la pastille du topnav (tpcMajEtat).

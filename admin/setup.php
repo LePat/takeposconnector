@@ -127,6 +127,9 @@ $fieldOptions = array(
 // printer table, since it reads as a connection-wide switch to anyone configuring the module.
 $sslParam = array(
 	'DIRECTPRINTWHB_SECURE' => array('type' => 'select', 'choices' => $fieldOptions),
+	// Token of the WHB of this till (each till has its own WHB): appended to the printer, scale
+	// and display WebSocket URLs, and used by the "Check with the WHB" button.
+	'DIRECTPRINTWHB_TOKEN' => array('type' => 'genericpassword', 'help' => 'TakeposconnHelpWhbToken'),
 );
 
 // Definition of every other parameter that has a common value and can be overridden per

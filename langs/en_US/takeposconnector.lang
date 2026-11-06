@@ -101,5 +101,8 @@ TakeposconnWhbCheckCoreScaleOff = The weighing scale is not enabled in TakePOS (
 TakeposconnWhbCheckWhbScaleOff = "Route the scale through WHB" is off on this page: TakePOS uses its former HTTP call instead of this WebSocket.
 TakeposconnWhbCheckCoreDisplayOff = The customer display is not enabled in TakePOS (TakePOS setup, Receipt tab, "Customer display"): the connection is open but nothing is sent to it.
 TakeposconnWhbCheckWhbDisplayOff = "Route the customer display through WHB" is off on this page: TakePOS uses its former HTTP call instead of this WebSocket.
-TakeposconnWhbCheckAuthRequired = WHB running at %s but authentication is enabled: the check can't read its configuration, and the till will have to provide the token.
+TakeposconnWhbCheckAuthRequired = WHB running at %s but authentication is enabled: enter its token in "Webapp-Hardware-Bridge token" (top of this page).
 TakeposconnWhbCheckOriginNotAllowed = WHB running at %s but it refuses this Dolibarr: add %s to the "Allowed origins" in its Web UI.
+DIRECTPRINTWHB_TOKEN = Webapp-Hardware-Bridge token
+TakeposconnHelpWhbToken = Only needed when authentication is enabled in the WHB of this computer (Enable authentication). Appended to the printer, scale and display WebSockets (?token=...) and used by the "Check with the WHB" button. Each till has its own WHB, so it can be set per terminal.
+TakeposconnWhbCheckTokenRejected = WHB running at %s but it refuses the token entered: check it matches the token in the Web UI of this computer's WHB.
