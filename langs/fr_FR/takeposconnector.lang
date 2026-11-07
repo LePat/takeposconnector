@@ -74,6 +74,7 @@ TPCFreePriceInvalid = Le prix saisi doit être supérieur à zéro.
 TPCFreePriceNoRight = Vous n'avez pas le droit de modifier le prix d'une ligne : ce produit sans prix ne peut pas être vendu.
 TPCScaleNotConnected = La balance n'est pas connectée : pesée impossible.
 TPCScaleWeightZero = Poids nul : posez l'article sur la balance puis recommencez.
+TPCScaleWeightNegative = Poids négatif : videz le plateau, remettez la balance à zéro puis recommencez.
 TPCScaleWeightUnchanged = Poids inchangé depuis la dernière pesée : retirez l'article de la balance, reposez-le puis recommencez.
 TPCScaleWeightNotStable = Poids instable : attendez que la balance se stabilise puis recommencez.
 

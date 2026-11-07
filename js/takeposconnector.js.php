@@ -470,11 +470,17 @@ $.ajaxSetup({
 // WebSocketWeigh (default protocol)
 // ===============================================
 
+// true pour tracer dans la console chaque poids reçu en flux continu (5 fois par seconde
+// environ) et les trames non reconnues.
+var TPC_DEBUG_BALANCE = false;
+
 function WebSocketWeigh(options) {
 	var defaults = {
 		url: 'ws://localhost:12212/serial/WEIGH',
 		cle: 'scale',
-		weightRegex: new RegExp('([0-9]{1,2}\\.[0-9]{3})kg'),
+		// Signe facultatif, éventuellement séparé du nombre (« -0.450kg », « -  0.450kg ») :
+		// un poids négatif (plateau taré puis vidé) était lu comme positif.
+		weightRegex: new RegExp('(-?)\\s*([0-9]{1,3}\\.[0-9]{3})\\s*kg'),
 		stableRegex: new RegExp('^ST.*\\s+'),
 		onConnect: function () {
 		},
@@ -496,10 +502,8 @@ function WebSocketWeigh(options) {
 	}
 
 	var onMessage = function (evt) {
-		var chr = evt.data;
-		console.log("data: " + chr);
-
 		<?php if (takeposconnectorGetConf('WEIGHINGSCALE_PROTOCOL', $terminaltouse) == "diag06") { ?>
+			console.log("data: " + evt.data);
 			var response = CheckoutDialog06.identifyMessage(evt.data);
 			if (response.type == 'ACK' && currentStateClient == ClientStates.SENDING_UNITPRICE_BEFORE_WEIGHING) {
 				currentStateClient = ClientStates.ACK_RECEIVED_FOR_UNITPRICE;
@@ -537,21 +541,28 @@ function WebSocketWeigh(options) {
 			}
 
 		<?php } else { ?>
-		if (chr == "\n") {
-			var weightOutput = settings.weightRegex.exec(buffer);
-			var stableOutput = settings.stableRegex.test(buffer);
-
-			if (weightOutput != null) {
-				settings.onUpdate(weightOutput[1], stableOutput);
-			} else {
-				console.log("buffer: " + buffer);
-			}
-			buffer = '';
-		} else {
-			buffer = buffer + chr;
+		// Le WHB envoie un octet par message (readMultipleBytes = false, par défaut) ou un
+		// paquet de plusieurs octets (readMultipleBytes = true) : on accumule et on traite
+		// chaque ligne complète, quel que soit le découpage. Une trame peut finir par \r\n.
+		if (typeof evt.data !== 'string') {
+			return;
 		}
-		console.log("buffer: " + buffer);
-		
+		buffer += evt.data;
+		var lignes = buffer.split('\n');
+		buffer = lignes.pop();
+		// Garde-fou si la balance n'envoie jamais de fin de ligne.
+		if (buffer.length > 256) {
+			buffer = buffer.slice(-256);
+		}
+		for (var i = 0; i < lignes.length; i++) {
+			var ligne = lignes[i];
+			var weightOutput = settings.weightRegex.exec(ligne);
+			if (weightOutput != null) {
+				settings.onUpdate(weightOutput[1] + parseFloat(weightOutput[2]).toFixed(3), settings.stableRegex.test(ligne));
+			} else if (TPC_DEBUG_BALANCE) {
+				console.log("Balance, trame non reconnue : " + JSON.stringify(ligne));
+			}
+		}
 		<?php } ?>
 	};
 
@@ -631,7 +642,9 @@ webSocketWeight = new WebSocketWeigh({
 		globalWeight = weight;
 		globalWeightStable = stable;
 		globalWeightTime = Date.now();
-		console.log("onUpdate: " + weight + " is stable: " + stable);
+		if (TPC_DEBUG_BALANCE) {
+			console.log("onUpdate: " + weight + " is stable: " + stable);
+		}
 		tpcSignalerPoids();
 	},
 });
@@ -753,6 +766,8 @@ function askForWeight(unitPrice, callback, errorCallback) {
 		}
 		if (!frais) {
 			erreur(<?php echo json_encode($langs->transnoentitiesnoconv('TPCScaleNotConnected')); ?>);
+		} else if (globalWeightStable && parseFloat(globalWeight) < 0) {
+			erreur(<?php echo json_encode($langs->transnoentitiesnoconv('TPCScaleWeightNegative')); ?>);
 		} else if (globalWeightStable) {
 			erreur(<?php echo json_encode($langs->transnoentitiesnoconv('TPCScaleWeightZero')); ?>);
 		} else {

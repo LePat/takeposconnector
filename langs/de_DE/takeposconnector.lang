@@ -73,6 +73,7 @@ TPCFreePriceInvalid = Der Preis muss größer als null sein.
 TPCFreePriceNoRight = Sie dürfen den Preis einer Zeile nicht ändern: Dieses Produkt ohne Preis kann nicht verkauft werden.
 TPCScaleNotConnected = Die Waage ist nicht verbunden: Wiegen nicht möglich.
 TPCScaleWeightZero = Gewicht null: Legen Sie den Artikel auf die Waage und versuchen Sie es erneut.
+TPCScaleWeightNegative = Negatives Gewicht: Leeren Sie die Waage, stellen Sie sie auf null und versuchen Sie es erneut.
 TPCScaleWeightUnchanged = Gewicht seit der letzten Wägung unverändert: Nehmen Sie den Artikel von der Waage, legen Sie ihn wieder auf und versuchen Sie es erneut.
 TPCScaleWeightNotStable = Gewicht instabil: Warten Sie, bis sich die Waage beruhigt hat, und versuchen Sie es erneut.
 

@@ -74,6 +74,7 @@ TPCFreePriceInvalid = The price must be greater than zero.
 TPCFreePriceNoRight = You are not allowed to change the price of a line: this product without a price can't be sold.
 TPCScaleNotConnected = The scale is not connected: weighing is not possible.
 TPCScaleWeightZero = Zero weight: put the item on the scale and try again.
+TPCScaleWeightNegative = Negative weight: empty the scale, reset it to zero and try again.
 TPCScaleWeightUnchanged = Weight unchanged since the last weighing: remove the item from the scale, put it back and try again.
 TPCScaleWeightNotStable = Unstable weight: wait for the scale to settle and try again.
 
