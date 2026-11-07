@@ -18,9 +18,9 @@
  * Library javascript to enable Browser notifications
  */
 
-if (!defined('NOREQUIREUSER')) {
-	define('NOREQUIREUSER', '1');
-}
+// No NOLOGIN/NOREQUIREUSER: this script carries the Webapp-Hardware-Bridge token
+// (in the WebSocket URLs) and the hardware setup, it must not be readable without a
+// session. It is only included in TakePOS pages, where the user is logged in.
 //if (!defined('NOREQUIREDB')) {
 //	define('NOREQUIREDB', '1');
 //}
@@ -35,9 +35,6 @@ if (!defined('NOCSRFCHECK')) {
 }
 if (!defined('NOTOKENRENEWAL')) {
 	define('NOTOKENRENEWAL', 1);
-}
-if (!defined('NOLOGIN')) {
-	define('NOLOGIN', 1);
 }
 if (!defined('NOREQUIREMENU')) {
 	define('NOREQUIREMENU', 1);
@@ -76,6 +73,14 @@ if (!$res && file_exists("../../../main.inc.php")) {
 }
 if (!$res) {
 	die("Include of main fails");
+}
+
+// Only for TakePOS users (the token gives access to the till's hardware).
+if (!isModEnabled('takepos') || !$user->hasRight('takepos', 'run')) {
+	http_response_code(403);
+	header('Content-Type: application/javascript');
+	print '/* takeposconnector: access denied */';
+	exit;
 }
 
 // Define js type
