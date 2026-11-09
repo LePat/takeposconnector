@@ -1122,17 +1122,19 @@ if (url.includes('/takepos/index.php') || url.includes('/compta/facture/card.php
 		onDisconnect: function () {
 			console.log('Disconnected');
 		},
+		// Result of each print job on /printer: {success, message, id, printerName}.
+		// A failure (printer not found, offline...) is shown to the cashier; it used
+		// to be visible only in the WHB notifications. /serial/<TYPE> sends none.
 		onUpdate: function (message) {
-			// Do nothing
-			//$.jnotify(message,
-			//	"info",
-			//	{timeout: 5},
-			//	{
-			//		remove: function () { }
-			//	});
-
-			//parent.jQuery.colorbox.close();
-			//console.log(message);
+			var resultat = null;
+			try {
+				resultat = JSON.parse(message);
+			} catch (e) {
+				return;
+			}
+			if (resultat && resultat.success === false) {
+				tpcAlerte(<?php echo json_encode($langs->transnoentitiesnoconv('TPCPrintFailed', '')); ?> + (resultat.message || ''));
+			}
 		},
 	});
 	tpcAppareils['printer'] = printService;
