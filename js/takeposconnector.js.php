@@ -1278,23 +1278,51 @@ if (url.includes('/takepos/index.php') || url.includes('/compta/facture/card.php
 
 
 	// Envoie un ticket (ou l'ouverture du tiroir) au whb dans le format attendu par le canal configuré.
+	// Renvoie false (message déjà affiché) si rien n'a pu être envoyé.
 	function tpcEnvoyerImpression(b64) {
-		if (TPC_PRINTER_IS_SERIAL) {
-			printService.submitRaw(b64);
-		} else {
-			// base64 URL-safe sans remplissage accepté tel quel par le whb (commons-codec).
-			printService.submit({"type": TPC_PRINTER_TYPE, "raw_content": String(b64).trim()});
+		if (!String(b64 || '').trim()) {
+			tpcAlerte(<?php echo json_encode($langs->transnoentitiesnoconv('TPCPrintFailed', $langs->transnoentitiesnoconv('TPCPrintEmptyReceipt'))); ?>);
+			return false;
 		}
+		if (!printService.isConnected()) {
+			tpcAlerte(<?php echo json_encode($langs->transnoentitiesnoconv('TPCPrinterNotConnected')); ?>);
+			return false;
+		}
+		try {
+			if (TPC_PRINTER_IS_SERIAL) {
+				printService.submitRaw(b64);
+			} else {
+				// base64 URL-safe sans remplissage accepté tel quel par le whb (commons-codec).
+				printService.submit({"type": TPC_PRINTER_TYPE, "raw_content": String(b64).trim()});
+			}
+		} catch (e) {
+			tpcAlerte(<?php echo json_encode($langs->transnoentitiesnoconv('TPCPrintFailed', '')); ?> + e.message);
+			return false;
+		}
+		return true;
+	}
+
+	// Message d'erreur renvoyé par ajax/ajax.php (texte brut déjà traduit), sinon le statut HTTP.
+	function tpcErreurAjax(xhr) {
+		var texte = xhr && xhr.responseText && xhr.responseText.length < 500 && xhr.responseText.indexOf('<') < 0 ? xhr.responseText : '';
+		tpcAlerte(texte || <?php echo json_encode($langs->transnoentitiesnoconv('TPCPrintFailed', '')); ?> + 'HTTP ' + (xhr ? xhr.status : '?'));
 	}
 
 	function DirectPrintWHBDolibarrTakeposPrinting(id) {
 		console.log("DolibarrTakeposPrinting Printing invoice ticket " + id)
+		// Imprimante absente : inutile de générer le ticket (et d'en compter l'impression).
+		if (!printService.isConnected()) {
+			tpcAlerte(<?php echo json_encode($langs->transnoentitiesnoconv('TPCPrinterNotConnected')); ?>);
+			return;
+		}
 		$.ajax({
 			type: "GET",
 			data: {token: '<?php echo currentToken(); ?>'},
 			url: "<?php print dol_buildpath('/takeposconnector', 1) . '/ajax/ajax.php?action=printinvoiceticket&term=' . urlencode($_SESSION["takeposterminal"]) . '&id='; ?>" + id,
 			success: function (getdata) {
-				tpcEnvoyerImpression(getdata);
+				if (!tpcEnvoyerImpression(getdata)) {
+					return;
+				}
 				console.log('Call /blockedlog/ajax/block-add on output of receipt.php.');
 				$.post('<?php echo DOL_URL_ROOT; ?>/blockedlog/ajax/block-add.php', {
 					id: id,
@@ -1303,19 +1331,25 @@ if (url.includes('/takepos/index.php') || url.includes('/compta/facture/card.php
 					token: '<?php echo currentToken(); ?>'
 				   }
 				);
-			}
+			},
+			error: tpcErreurAjax
 		});
 	}
 
 	function DirectPrintWHBDolibarrOpenDrawer() {
 		console.log("DolibarrOpenDrawer call ajax url /ajax/ajax.php?action=opendrawer&term=<?php print urlencode($_SESSION["takeposterminal"]); ?>");
+		if (!printService.isConnected()) {
+			tpcAlerte(<?php echo json_encode($langs->transnoentitiesnoconv('TPCPrinterNotConnected')); ?>);
+			return;
+		}
 		$.ajax({
 			type: "GET",
 			data: {token: '<?php echo currentToken(); ?>'},
 			url: "<?php print dol_buildpath('/takeposconnector', 1) . '/ajax/ajax.php?action=opendrawer&term=' . urlencode($_SESSION["takeposterminal"]); ?>",
 			success: function (getdata) {
 				tpcEnvoyerImpression(getdata);
-			}
+			},
+			error: tpcErreurAjax
 		});
 	}
 

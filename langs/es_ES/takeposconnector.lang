@@ -107,3 +107,6 @@ DIRECTPRINTWHB_TOKEN = Token del Webapp-Hardware-Bridge
 TakeposconnHelpWhbToken = Solo si la autenticación está activada en el WHB de este equipo (Enable authentication). Se añade a los WebSockets de la impresora, la balanza y el visor (?token=...) y lo usa el botón «Verificar con el WHB». Cada caja tiene su propio WHB, por lo que puede definirse por terminal.
 TakeposconnWhbCheckTokenRejected = WHB en marcha en %s pero rechaza el token introducido: compruebe que coincide con el token de la interfaz web del WHB de este equipo.
 ModuleHooksNotRegistered = Este módulo no está conectado a algunas páginas de TakePOS (%s): sus funciones no están activas allí. Ocurre cuando el módulo se actualizó sin reactivarlo. Desactive y vuelva a activar el módulo en Configuración → Módulos para corregirlo.
+TPCPrintFailed = Ticket no impreso: %s
+TPCPrintEmptyReceipt = no se generó ningún ticket (¿plantilla de ticket vacía?)
+TPCPrinterNotConnected = Impresora de tickets no conectada al Webapp-Hardware-Bridge: no se ha enviado nada. Compruebe que el WHB está en marcha y la impresora conectada.

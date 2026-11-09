@@ -25,6 +25,7 @@
 - Fix: with multiprices on, the TakePOS product tiles got no price (the module read a price level field that the core product list does not return). Free-price products then never opened the price popup, and the customer display got no price when a product was added again to an existing line. The tiles now keep the price given by TakePOS, which already applies the price level of the sale's customer.
 - Fix: the first receipt printed after payment no longer says "DUPLICATA (no N)" when N temporary receipts were printed before it: like TakePOS, only receipts of a paid invoice increase the print counter.
 - Fix: the customer display now shows the product when it is added again to a line already in the cart (TakePOS "group same products" option): the core sent two empty lines in that case.
+- Fix: receipt printing errors are now shown to the cashier ("Receipt not printed: ..."), for a missing printer connection, an empty receipt or a server error; before, nothing happened, or an empty receipt was sent to the printer. A failed print is no longer recorded (DOC_PREVIEW in the unalterable log) nor counted (the next receipt printed no longer says "DUPLICATA"). Same check for the cash drawer button.
 - Fix: a receipt template that no longer exists (deleted, or none chosen) printed an empty receipt; the built-in default receipt is now printed instead, and a warning is logged.
 - Fix: a terminal without customer display no longer breaks the TakePOS page with "webSocketCustomerDisplay is not defined" when the core customer display option is on.
 

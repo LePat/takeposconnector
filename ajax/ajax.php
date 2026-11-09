@@ -85,15 +85,58 @@ if (empty($user->rights->takepos->run)) {
  * View
  */
 
-if ($action == "printinvoiceticket" && $term != '' && $id > 0 && !empty($user->rights->facture->lire)) {
-	require_once '../class/dolreceiptprinter.class.php';
-	require_once DOL_DOCUMENT_ROOT.'/compta/facture/class/facture.class.php';
-	$printer = new dolReceiptPrinter($db);
-	$object = new Facture($db);
-	$object->fetch($id);
-	$conf->global->TAKEPOS_PRINT_METHOD = "takeposconnector"; //CATRIEL para obtener la salida de $printer
-	require_once '../lib/takeposconnector.lib.php';
-	$ret = $printer->sendToPrinter($object, takeposconnectorGetConf('TAKEPOS_TEMPLATE_TO_USE_FOR_INVOICES', $term), $conf->global->{'TAKEPOS_PRINTER_TO_USE'.$term});
+// Receipt of an invoice, as URL-safe base64 ESC/POS for the browser to send to the
+// WHB. On failure: an HTTP error with the message for the cashier, never an empty
+// 200 the browser would send to the printer as an (empty) receipt.
+if ($action == "printinvoiceticket") {
+	$langs->loadLangs(array('errors', 'takeposconnector@takeposconnector'));
+	$printerror = '';
+	$httpcode = 500;
+	if (!$user->hasRight('facture', 'lire')) {
+		$printerror = $langs->transnoentitiesnoconv('NotEnoughPermissions');
+		$httpcode = 403;
+	} elseif ($term == '' || $id <= 0) {
+		$printerror = $langs->transnoentitiesnoconv('ErrorBadParameters');
+		$httpcode = 400;
+	} else {
+		require_once '../class/dolreceiptprinter.class.php';
+		require_once DOL_DOCUMENT_ROOT.'/compta/facture/class/facture.class.php';
+		require_once '../lib/takeposconnector.lib.php';
+		$object = new Facture($db);
+		if ($object->fetch($id) <= 0) {
+			$printerror = $langs->transnoentitiesnoconv('ErrorRecordNotFound');
+			$httpcode = 404;
+		} else {
+			$printer = new dolReceiptPrinter($db);
+			$conf->global->TAKEPOS_PRINT_METHOD = "takeposconnector"; //CATRIEL para obtener la salida de $printer
+			ob_start();
+			try {
+				$ret = $printer->sendToPrinter($object, takeposconnectorGetConf('TAKEPOS_TEMPLATE_TO_USE_FOR_INVOICES', $term), $conf->global->{'TAKEPOS_PRINTER_TO_USE'.$term});
+			} catch (Throwable $e) {
+				$printer->errors[] = $e->getMessage();
+				$ret = 1;
+			}
+			$output = trim((string) ob_get_clean());
+			// An unknown template tag is reported but doesn't stop the receipt.
+			if ($ret > 0) {
+				dol_syslog('takeposconnector printinvoiceticket '.$id.': '.implode(', ', $printer->errors), $output === '' ? LOG_ERR : LOG_WARNING);
+			}
+			if ($output === '' || !preg_match('/^[A-Za-z0-9_-]+$/', $output)) {
+				$details = array();
+				foreach ($printer->errors as $err) {
+					$details[] = $langs->transnoentitiesnoconv($err);
+				}
+				$printerror = $langs->transnoentitiesnoconv('TPCPrintFailed', implode(', ', $details) ?: $langs->transnoentitiesnoconv('TPCPrintEmptyReceipt'));
+			} else {
+				print $output;
+			}
+		}
+	}
+	if ($printerror !== '') {
+		http_response_code($httpcode);
+		top_httphead('text/plain');
+		print $printerror;
+	}
 }
 
 // Pulse the cash drawer (client-side WHB submission of the raw ESC/POS bytes, see

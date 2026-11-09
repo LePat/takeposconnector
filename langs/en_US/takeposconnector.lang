@@ -108,3 +108,6 @@ DIRECTPRINTWHB_TOKEN = Webapp-Hardware-Bridge token
 TakeposconnHelpWhbToken = Only needed when authentication is enabled in the WHB of this computer (Enable authentication). Appended to the printer, scale and display WebSockets (?token=...) and used by the "Check with the WHB" button. Each till has its own WHB, so it can be set per terminal.
 TakeposconnWhbCheckTokenRejected = WHB running at %s but it refuses the token entered: check it matches the token in the Web UI of this computer's WHB.
 ModuleHooksNotRegistered = This module is not hooked into some TakePOS pages (%s): its features are inactive there. This happens when the module was updated without being reactivated. Deactivate then reactivate the module in Setup → Modules to fix it.
+TPCPrintFailed = Receipt not printed: %s
+TPCPrintEmptyReceipt = no receipt generated (empty receipt template?)
+TPCPrinterNotConnected = Receipt printer not connected to the Webapp-Hardware-Bridge: nothing was sent. Check that the WHB is running and the printer is plugged in.

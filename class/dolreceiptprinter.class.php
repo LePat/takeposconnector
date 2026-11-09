@@ -723,10 +723,15 @@ class dolReceiptPrinter extends Printer
 		$customer = new Societe($db);
 		$customer->fetch($socid);
 
+		$incrementPrintCounter = false;
 		$ret = $this->initPrinter($printerid);
 		if ($ret > 0) {
 			setEventMessages($this->error, $this->errors, 'errors');
+			$error++;
 		} else {
+			// Bytes of an empty receipt (printer initialisation only), to detect a
+			// template that printed nothing.
+			$emptyData = ($this->printer->connector instanceof DummyPrintConnector) ? $this->printer->connector->getData() : null;
 			$nboflines = count($vals);
 			for ($tplline = 0; $tplline < $nboflines; $tplline++) {
 				switch ($vals[$tplline]['tag']) {
@@ -743,12 +748,11 @@ class dolReceiptPrinter extends Printer
 						// (core) : les tickets provisoires imprimés avant le paiement ne comptent pas,
 						// sinon le premier ticket payé sortait en « DUPLICATA (n° N) », N = nombre de
 						// tickets provisoires imprimés avant lui.
+						// The counter itself is only saved once the receipt has really been
+						// generated (end of this function): a failed print no longer counts.
 						$print_counter = (int) $object->pos_print_counter;
 						if ($object->status == $object::STATUS_CLOSED) {
-							global $db;
-							$sql = "UPDATE ".MAIN_DB_PREFIX."facture SET pos_print_counter = pos_print_counter + 1";
-							$sql .= " WHERE rowid = ".((int) $object->id);
-							$db->query($sql);
+							$incrementPrintCounter = true;
 							$print_counter++;
 						}
 						$isADuplicata = ($print_counter >= 2);
@@ -1024,15 +1028,31 @@ class dolReceiptPrinter extends Printer
 				}
 			}
 			// If is DummyPrintConnector send to log to debugging
+			$generated = true;
 			if ($this->printer->connector instanceof DummyPrintConnector || $conf->global->TAKEPOS_PRINT_METHOD == "takeposconnector") {
 				$data = $this->printer->connector->getData();
 				if ($conf->global->TAKEPOS_PRINT_METHOD == "takeposconnector") {
-					echo rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
+					// Nothing printable (template parsed to nothing): report it instead of
+					// sending an empty receipt to the browser.
+					if ((string) $data === '' || $data === $emptyData) {
+						$this->errors[] = 'TPCPrintEmptyReceipt';
+						$error++;
+						$generated = false;
+					} else {
+						echo rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
+					}
 				}
 				dol_syslog($data);
 			}
 			// Close and print
 			$this->printer->close();
+
+			// Print counter (duplicata), saved only for a receipt actually generated.
+			if ($generated && $incrementPrintCounter) {
+				$sql = "UPDATE ".MAIN_DB_PREFIX."facture SET pos_print_counter = pos_print_counter + 1";
+				$sql .= " WHERE rowid = ".((int) $object->id);
+				$this->db->query($sql);
+			}
 		}
 		return $error;
 	}
