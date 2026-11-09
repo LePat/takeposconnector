@@ -1077,6 +1077,10 @@ class dolReceiptPrinter extends Printer
 	/**
 	 *  Function to load Template
 	 *
+	 *  Falls back to the built-in default receipt when the template can't be read
+	 *  or doesn't exist (deleted template, id of another entity, 0 when none was
+	 *  chosen...): the receipt used to come out empty in those cases.
+	 *
 	 *  @param   int       $templateid          Template id
 	 *  @return  int                            0 if OK; >0 if KO
 	 */
@@ -1084,16 +1088,24 @@ class dolReceiptPrinter extends Printer
 	{
 		global $conf;
 		$error = 0;
-		$sql = 'SELECT template';
-		$sql .= ' FROM '.MAIN_DB_PREFIX.'printer_receipt_template';
-		$sql .= ' WHERE rowid = '.((int) $templateid);
-		$sql .= ' AND entity = '.$conf->entity;
-		$resql = $this->db->query($sql);
-		if ($resql) {
-			$obj = $this->db->fetch_array($resql);
-			$this->template = $obj['0'];
-		} else {
-			$this->template ="{dol_align_center}\r\n{dol_double_height}{dol_bold}{dol_print_text}{dol_value_mysoc_name}{dol_default_height_width}{dol_bold_disabled}{dol_line_feed}{dol_print_text}{dol_value_mysoc_address}{dol_line_feed}{dol_print_text}{dol_value_mysoc_zip} {dol_value_mysoc_town}{dol_line_feed}{dol_print_text}Tel: {dol_value_mysoc_phone}{dol_line_feed}{dol_print_text}Mail: {dol_value_mysoc_mail}{dol_line_feed}{dol_print_text}{dol_value_mysoc_url}{dol_line_feed}{dol_line_feed}{dol_print_text}Date: {dol_value_currentdate}{dol_line_feed}{dol_print_text}Facture {dol_value_object_ref}{dol_line_feed}{dol_value_object_status}{dol_line_feed}{dol_align_left}{separator}{dol_print_lines_header}{separator_thin}{dol_line_feed}{dol_print_object_lines}{separator}\r\n{dol_line_feed}{dol_print_object_tax}\r\n{dol_line_feed}\r\n{dol_print_object_total_ht}\r\n{dol_print_object_total_vat}\r\n{dol_double_height}{dol_bold}{dol_print_object_total_ttc}{dol_default_height_width}{dol_bold_disabled}\r\n{dol_line_feed}{dol_print_payment}{dol_line_feed}{dol_line_feed}{dol_align_center}{dol_print_text}Tous nos prix sont en EUR{dol_line_feed}{dol_print_text}sauf indication contraire{dol_line_feed}{dol_print_text}SIRET: {dol_value_mysoc_idprof2} - NAF: {dol_value_mysoc_idprof3}{dol_line_feed}{dol_print_text}TVA Intracom: {dol_value_mysoc_tva_intra}{dol_line_feed}{dol_print_text}Merci de votre visite{dol_line_feed}{dol_cut_paper_full}";
+		$this->template = '';
+		if ((int) $templateid > 0) {
+			$sql = 'SELECT template';
+			$sql .= ' FROM '.MAIN_DB_PREFIX.'printer_receipt_template';
+			$sql .= ' WHERE rowid = '.((int) $templateid);
+			$sql .= ' AND entity = '.((int) $conf->entity);
+			$resql = $this->db->query($sql);
+			if ($resql) {
+				$obj = $this->db->fetch_array($resql);
+				if (is_array($obj)) {
+					$this->template = (string) $obj['0'];
+				}
+				$this->db->free($resql);
+			}
+		}
+		if (trim($this->template) === '') {
+			dol_syslog(__METHOD__.' receipt template '.((int) $templateid).' not found or empty, using the default receipt', LOG_WARNING);
+			$this->template = "{dol_align_center}\r\n{dol_double_height}{dol_bold}{dol_print_text}{dol_value_mysoc_name}{dol_default_height_width}{dol_bold_disabled}{dol_line_feed}{dol_print_text}{dol_value_mysoc_address}{dol_line_feed}{dol_print_text}{dol_value_mysoc_zip} {dol_value_mysoc_town}{dol_line_feed}{dol_print_text}Tel: {dol_value_mysoc_phone}{dol_line_feed}{dol_print_text}Mail: {dol_value_mysoc_mail}{dol_line_feed}{dol_print_text}{dol_value_mysoc_url}{dol_line_feed}{dol_line_feed}{dol_print_text}Date: {dol_value_currentdate}{dol_line_feed}{dol_print_text}Facture {dol_value_object_ref}{dol_line_feed}{dol_value_object_status}{dol_line_feed}{dol_align_left}{separator}{dol_print_lines_header}{separator_thin}{dol_line_feed}{dol_print_object_lines}{separator}\r\n{dol_line_feed}{dol_print_object_tax}\r\n{dol_line_feed}\r\n{dol_print_object_total_ht}\r\n{dol_print_object_total_vat}\r\n{dol_double_height}{dol_bold}{dol_print_object_total_ttc}{dol_default_height_width}{dol_bold_disabled}\r\n{dol_line_feed}{dol_print_payment}{dol_line_feed}{dol_line_feed}{dol_align_center}{dol_print_text}Tous nos prix sont en EUR{dol_line_feed}{dol_print_text}sauf indication contraire{dol_line_feed}{dol_print_text}SIRET: {dol_value_mysoc_idprof2} - NAF: {dol_value_mysoc_idprof3}{dol_line_feed}{dol_print_text}TVA Intracom: {dol_value_mysoc_tva_intra}{dol_line_feed}{dol_print_text}Merci de votre visite{dol_line_feed}{dol_cut_paper_full}";
 		}
 
 		return $error;
