@@ -184,31 +184,17 @@ class ActionsTakeposConnector extends CommonHookActions
 			';
 		}
 		if ($parameters['caller'] == 'loadProducts') {
-			$term = empty($_SESSION['takeposterminal']) ? 1 : $_SESSION['takeposterminal'];
-			$socid = getDolGlobalInt('CASHDESK_ID_THIRDPARTY' . $term);
-
-			$priceLevel = 0;
-			if ($socid > 0) {
-				global $db;
-				$customer = new Societe($db);
-				if ($customer->fetch($socid) > 0) {
-					$priceLevel = $customer->price_level;
-				}
-			}
-
-			if ($priceLevel) {
-				$this->resprints = '
-					$("#prodiv"+ishow).data("unit", data[idata][\'fk_unit\']);
-					$("#prodiv"+ishow).data("price-ttc", data[idata][\'multiprices_ttc\'][' . $customer->price_level . ']);
-					$("#prodiv"+ishow).data("label", data[idata][\'label\']);
-				';
-			} else {
-				$this->resprints = '
-					$("#prodiv"+ishow).data("unit", data[idata][\'fk_unit\']);
-					$("#prodiv"+ishow).data("price-ttc", data[idata][\'price_ttc\']);
-					$("#prodiv"+ishow).data("label", data[idata][\'label\']);
-				';
-			}
+			// price_ttc as given by core (ajax.php?action=getProducts): already the price
+			// level of the sale's customer (index.php sends #thirdpartyid), base price as
+			// fallback. This used to read data[idata]['multiprices_ttc'][level of the
+			// terminal's default customer], which getProducts does not return: with
+			// multiprices on, every tile got an undefined price (no free-price popup,
+			// no price on the customer display).
+			$this->resprints = '
+				$("#prodiv"+ishow).data("unit", data[idata][\'fk_unit\']);
+				$("#prodiv"+ishow).data("price-ttc", data[idata][\'price_ttc\']);
+				$("#prodiv"+ishow).data("label", data[idata][\'label\']);
+			';
 		}
 	}
 }
