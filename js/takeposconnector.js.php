@@ -511,7 +511,8 @@ function WebSocketWeigh(options) {
 				ENQ();
 			}
 			if (response.type == 'NAK' && currentStateClient == ClientStates.REQUESTED_WEIGHING_SCALE) {
-				webSocketTakePOS.send(CheckoutDialog06.formatMessage(CheckoutDialog06.createRecord08()));
+				// Ask the scale why (record 09, handled below).
+				webSocketWeight.send(CheckoutDialog06.formatMessage(CheckoutDialog06.createRecord08()));
 			}
 			if (response.type == 'RECORD_09' && currentStateClient == ClientStates.REQUESTED_WEIGHING_SCALE) {
 				// Poids inchangé depuis la dernière pesée
@@ -531,13 +532,14 @@ function WebSocketWeigh(options) {
 				console.log(currentStateClient);
 				tpcLivrerPoids(currentWeight, false);
 			}
+			// Checksum request (record 11): only sent by a scale in Dialog 06, whose
+			// checksum computation is not implemented. Supported: Dialog 02/04 (chosen
+			// on the scale, by its serial speed). Tell the cashier instead of answering
+			// with a wrong checksum and leaving the weighing pending.
 			if (response.type == 'RECORD_11' && currentStateClient == ClientStates.REQUESTED_WEIGHING_SCALE) {
-				currentStateClient = ClientStates.CHECKSUM;
+				currentStateClient = ClientStates.WAITING_FOR_COMMAND;
 				console.log(currentStateClient);
-				checksum = response.data.randomNumber.charAt(0);
-				correctionValue = response.data.randomNumber.charAt(1)
-				checksumPair = [{ checksum, correctionValue}];
-				webSocketTakePOS.send(CheckoutDialog06.formatMessage(CheckoutDialog06.createRecord10(checksumPair)));
+				currentErrorCallback(<?php echo json_encode($langs->transnoentitiesnoconv('TPCScaleDialog06NotSupported')); ?>);
 			}
 
 		<?php } else { ?>
@@ -660,7 +662,6 @@ var ClientStates = {
 	'SENDING_UNITPRICE_BEFORE_WEIGHING' : "Envoi du prix unitaire",
 	'ACK_RECEIVED_FOR_UNITPRICE' : "Acquittement reçu suite à l'envoi du prix unitaire",
 	'REQUESTED_WEIGHING_SCALE' : "Pesée demandée",
-	'CHECKSUM' : "Demande de somme de contrôle",
 };
 
 var currentWeight = 0;

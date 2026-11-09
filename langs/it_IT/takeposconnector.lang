@@ -110,3 +110,5 @@ ModuleHooksNotRegistered = Questo modulo non è agganciato ad alcune pagine di T
 TPCPrintFailed = Scontrino non stampato: %s
 TPCPrintEmptyReceipt = nessuno scontrino generato (modello di scontrino vuoto?)
 TPCPrinterNotConnected = Stampante scontrini non collegata al Webapp-Hardware-Bridge: non è stato inviato nulla. Verificare che il WHB sia avviato e la stampante collegata.
+TPCScaleProtocolDialog = Checkout-Dialog 02/04 (Bizerba)
+TPCScaleDialog06NotSupported = La bilancia usa il protocollo Dialog 06 (checksum), non supportato: impostarla su Dialog 02 o 04 (velocità della porta seriale), poi pesare di nuovo.

@@ -114,7 +114,9 @@ foreach ($printer->listprinterstemplates as $key => $value) {
 
 $TField = array(
 	'none' => $langs->trans('NONE'),
-	'diag06' => $langs->trans('Dialog-06'),
+	// Value 'diag06' is the core one (htdocs/takepos/index.php); Dialog 06 itself
+	// (periodic checksum) is not implemented, only Dialog 02/04.
+	'diag06' => $langs->trans('TPCScaleProtocolDialog'),
 );
 $fieldOptions = array(
 	'oui' => $langs->trans('OUI'),

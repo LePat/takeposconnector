@@ -111,3 +111,5 @@ ModuleHooksNotRegistered = This module is not hooked into some TakePOS pages (%s
 TPCPrintFailed = Receipt not printed: %s
 TPCPrintEmptyReceipt = no receipt generated (empty receipt template?)
 TPCPrinterNotConnected = Receipt printer not connected to the Webapp-Hardware-Bridge: nothing was sent. Check that the WHB is running and the printer is plugged in.
+TPCScaleProtocolDialog = Checkout-Dialog 02/04 (Bizerba)
+TPCScaleDialog06NotSupported = The scale uses the Dialog 06 protocol (checksum), which is not supported: set the scale to Dialog 02 or 04 (serial speed), then weigh again.

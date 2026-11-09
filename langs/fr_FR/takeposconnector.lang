@@ -111,3 +111,5 @@ ModuleHooksNotRegistered = Ce module n'est pas branché sur certaines pages de T
 TPCPrintFailed = Ticket non imprimé : %s
 TPCPrintEmptyReceipt = aucun ticket généré (modèle de ticket vide ?)
 TPCPrinterNotConnected = Imprimante ticket non connectée au Webapp-Hardware-Bridge : rien n'a été envoyé. Vérifiez que le WHB est lancé et l'imprimante branchée.
+TPCScaleProtocolDialog = Checkout-Dialog 02/04 (Bizerba)
+TPCScaleDialog06NotSupported = La balance utilise le protocole Dialog 06 (somme de contrôle), non géré : réglez-la en Dialog 02 ou 04 (débit du port série), puis pesez à nouveau.

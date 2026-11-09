@@ -9,7 +9,7 @@ The TakePOSConnector module's main feature is to allow TakePOS to use the follow
 - cash drawer
 
 It supports several transports/protocols to talk to that hardware:
-- **Dialog-06 protocol** for weighing scales that require an explicit request/response exchange (weight + unit price) instead of a continuous weight stream.
+- **Checkout-Dialog 02/04 protocol** (setting value "Dialog-06" before 2.1; Dialog 06 itself, with its periodic checksum, is not supported) for weighing scales that require an explicit request/response exchange (weight + unit price) instead of a continuous weight stream.
 - **Continuous weight transmission** (older/simpler scale protocols).
 - **ESC/POS thermal printers** over the Webapp-Hardware-Bridge (WHB), including raw binary output for tickets.
 
@@ -34,7 +34,7 @@ earlier Dolibarr versions too.
 ## Requirements
 
 - new TakePOS Connector PHP to use "$" weighing scale protocol, thermal printer, cash drawer and customer display
-- Webapp-Hardware-Bridge to use continuous weight transmission or Dialog-06 protocol for weighing scale, ESC-POS thermal printer, customer display and cash drawer
+- Webapp-Hardware-Bridge to use continuous weight transmission or Checkout-Dialog 02/04 protocol for weighing scale, ESC-POS thermal printer, customer display and cash drawer
 
 ## Module Setup
 
