@@ -55,6 +55,8 @@ DIRECTPRINTWHB_PRINTER_SERVICE_NAME = WebSocket name
 DIRECTPRINTWHB_TPPRINTERID = Type
 TAKEPOS_TEMPLATE_TO_USE_FOR_INVOICES = Template to use for invoices
 TAKEPOS_INVOICE_LINE_DESC_MAX_LENGTH = Product name max length
+RECEIPT_PRINTER_TWO_LINES = Product lines on two lines
+TakeposconnHelpReceiptTwoLines = Off: one line per item (name, quantity, unit price, total). On: the name only shares its line with the total, so it can be longer on a narrow receipt; when the quantity is not 1, a second line gives the detail, e.g. "0,452 kg x 24,90/kg" or "3 x 1,10".
 RECEIPT_PRINTER_NB_CHARACT_BY_LINE = Number of characters per line
 
 # Hardware connection status indicators (topnav)

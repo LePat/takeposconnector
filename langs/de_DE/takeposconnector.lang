@@ -55,6 +55,8 @@ DIRECTPRINTWHB_PRINTER_SERVICE_NAME = WebSocket-Name
 DIRECTPRINTWHB_TPPRINTERID = Typ
 TAKEPOS_TEMPLATE_TO_USE_FOR_INVOICES = Für Rechnungen zu verwendende Vorlage
 TAKEPOS_INVOICE_LINE_DESC_MAX_LENGTH = Maximale Länge des Produktnamens
+RECEIPT_PRINTER_TWO_LINES = Produktzeilen auf zwei Zeilen
+TakeposconnHelpReceiptTwoLines = Nein: eine Zeile pro Artikel (Name, Menge, Einzelpreis, Summe). Ja: der Name teilt seine Zeile nur mit der Summe und kann auf einem schmalen Beleg länger sein; ist die Menge nicht 1, zeigt eine zweite Zeile das Detail, z. B. "0,452 kg x 24,90/kg" oder "3 x 1,10".
 RECEIPT_PRINTER_NB_CHARACT_BY_LINE = Anzahl Zeichen pro Zeile
 
 # Hardware connection status indicators (topnav)

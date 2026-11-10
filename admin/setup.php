@@ -168,6 +168,8 @@ $paramSections = array(
 		'TAKEPOS_TEMPLATE_TO_USE_FOR_INVOICES' => array('type' => 'select', 'choices' => $templates),
 		'TAKEPOS_INVOICE_LINE_DESC_MAX_LENGTH' => array('type' => 'number'),
 		'RECEIPT_PRINTER_NB_CHARACT_BY_LINE'   => array('type' => 'number'),
+		// 'select' rather than 'yesno': the per-terminal override widget has no yes/no input.
+		'RECEIPT_PRINTER_TWO_LINES'            => array('type' => 'select', 'choices' => array('0' => $langs->trans('No'), '1' => $langs->trans('Yes')), 'help' => 'TakeposconnHelpReceiptTwoLines'),
 	),
 );
 

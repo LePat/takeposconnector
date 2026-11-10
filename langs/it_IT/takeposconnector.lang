@@ -55,6 +55,8 @@ DIRECTPRINTWHB_PRINTER_SERVICE_NAME = Nome del WebSocket
 DIRECTPRINTWHB_TPPRINTERID = Tipo
 TAKEPOS_TEMPLATE_TO_USE_FOR_INVOICES = Modello da usare per gli scontrini
 TAKEPOS_INVOICE_LINE_DESC_MAX_LENGTH = Lunghezza massima del nome del prodotto
+RECEIPT_PRINTER_TWO_LINES = Righe prodotto su due righe
+TakeposconnHelpReceiptTwoLines = No: una riga per articolo (nome, quantità, prezzo unitario, totale). Sì: il nome condivide la riga solo con il totale, quindi può essere più lungo su uno scontrino stretto; se la quantità non è 1, una seconda riga dà il dettaglio, ad es. "0,452 kg x 24,90/kg" o "3 x 1,10".
 RECEIPT_PRINTER_NB_CHARACT_BY_LINE = Numero di caratteri per riga
 
 # Hardware connection status indicators (topnav)

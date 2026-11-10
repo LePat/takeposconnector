@@ -121,6 +121,14 @@ use Mike42\Escpos\EscposImage;
  */
 class dolReceiptPrinter extends Printer
 {
+	/**
+	 * Column widths of the product lines (characters): quantity up to "12,345", prices
+	 * up to "999,99" (6) + 1 space, VAT code. Wider values overflow into the name column.
+	 */
+	const RECEIPT_COL_QTY = 7;
+	const RECEIPT_COL_PRICE = 7;
+	const RECEIPT_COL_TAX = 2;
+
 	const CONNECTOR_DUMMY = 1;
 	const CONNECTOR_FILE_PRINT = 2;
 	const CONNECTOR_NETWORK_PRINT = 3;
@@ -614,6 +622,79 @@ class dolReceiptPrinter extends Printer
 	}
 
 	/**
+	 * Right-align a number in a column of $length characters, with at least one space
+	 * before it, never cutting it: an amount too wide for its column overflows (the
+	 * product name gets shorter) instead of being printed wrong ("12 345,67" cut to
+	 * "12 345,6"). Also used for the column headers, cut to fit.
+	 *
+	 * @param	string	$str	Formatted number
+	 * @param	int		$length	Column width
+	 * @return	string
+	 */
+	private function padNumber($str, $length)
+	{
+		$str = (string) $str;
+		$strLen = mb_strlen($str, 'UTF-8');
+		return ($strLen >= $length) ? ' '.$str : str_repeat(' ', $length - $strLen).$str;
+	}
+
+	/**
+	 * Quantity as typed or weighed, up to 3 decimals (weight in kg to the gram), without
+	 * trailing zeros: 3, 0,42, 0,452, 12,345.
+	 *
+	 * @param	float|string	$qty	Quantity
+	 * @return	string
+	 */
+	private function formatQty($qty)
+	{
+		global $langs;
+		$dec = $langs->transnoentitiesnoconv('SeparatorDecimal');
+		if ($dec === 'SeparatorDecimal' || $dec === '') {
+			$dec = ',';
+		}
+		$str = number_format((float) $qty, 3, $dec, '');
+		return rtrim(rtrim($str, '0'), $dec);
+	}
+
+	/**
+	 * Print one product/free line of the receipt, in the layout chosen for the terminal.
+	 *
+	 * One line:   name, quantity, unit price, total, VAT code.
+	 * Two lines:  name, total, VAT code; then, when the quantity is not 1, a detail line
+	 *             "  0,452 kg x 24,90/kg" (unit of the product) or "  3 x 1,10".
+	 *
+	 * @param	string	$label				Product label or line description
+	 * @param	float	$qty				Quantity
+	 * @param	float	$unitPrice			Unit price incl. tax of the line
+	 * @param	float	$totalTtc			Total incl. tax of the line
+	 * @param	string	$taxCode			VAT code printed in the last column
+	 * @param	string	$unit				Short unit label ('' if none)
+	 * @param	int		$nbcharactbyline	Characters per line
+	 * @param	int		$lineDescMaxLength	Max length of the name
+	 * @param	bool	$twoLines			Two-line layout
+	 * @return	void
+	 */
+	private function printReceiptLine($label, $qty, $unitPrice, $totalTtc, $taxCode, $unit, $nbcharactbyline, $lineDescMaxLength, $twoLines)
+	{
+		$label = strip_tags(htmlspecialchars_decode((string) $label));
+		$label = trim(preg_replace('/\s+/u', ' ', $label));
+		$right = $this->padNumber(price($totalTtc), self::RECEIPT_COL_PRICE).$this->padNumber($taxCode, self::RECEIPT_COL_TAX);
+		if (!$twoLines) {
+			$right = $this->padNumber($this->formatQty($qty), self::RECEIPT_COL_QTY).$this->padNumber(price($unitPrice), self::RECEIPT_COL_PRICE).$right;
+		}
+		// $right starts with a space (padNumber), which separates it from the name.
+		$nameWidth = max(1, min($lineDescMaxLength, $nbcharactbyline - mb_strlen($right, 'UTF-8')));
+		$name = $this->mbStrPad($label, $nameWidth, ' ', STR_PAD_RIGHT);
+		$spaces = str_repeat(' ', max(0, $nbcharactbyline - $nameWidth - mb_strlen($right, 'UTF-8')));
+		$this->printer->text($name.$spaces.$right."\n");
+
+		if ($twoLines && (float) $qty != 1) {
+			$detail = '  '.$this->formatQty($qty).($unit !== '' ? ' '.$unit : '').' x '.price($unitPrice).($unit !== '' ? '/'.$unit : '');
+			$this->printer->text(mb_substr($detail, 0, $nbcharactbyline, 'UTF-8')."\n");
+		}
+	}
+
+	/**
 	 *  Function to Print Receipt Ticket
 	 *
 	 *  @param   Facture|Commande   $object         Order or invoice object
@@ -717,7 +798,11 @@ class dolReceiptPrinter extends Printer
 		// ramené à 0 plus bas : la ligne déborde alors silencieusement de la largeur imprimante
 		// au lieu d'être raccourcie. On borne donc ici la désignation à la place réellement
 		// disponible, pour que la ligne ne dépasse jamais $nbcharactbyline.
-		$lineDescMaxLength = min($lineDescMaxLength, max(1, $nbcharactbyline - 24));
+		// Two-line layout: quantity and unit price go on a second line, the name only shares
+		// its line with the total and the VAT code.
+		$twoLines = (bool) takeposconnectorGetConf('RECEIPT_PRINTER_TWO_LINES', $terminal);
+		$fixedColumns = ($twoLines ? 0 : self::RECEIPT_COL_QTY + self::RECEIPT_COL_PRICE) + self::RECEIPT_COL_PRICE + self::RECEIPT_COL_TAX;
+		$lineDescMaxLength = min((int) $lineDescMaxLength, max(1, $nbcharactbyline - $fixedColumns));
 
 		$socid = getDolGlobalInt('CASHDESK_ID_THIRDPARTY' . $terminal);
 		$customer = new Societe($db);
@@ -765,41 +850,43 @@ class dolReceiptPrinter extends Printer
 						}
 						break;
 					case 'DOL_PRINT_LINES_HEADER':
-						$strHeaderDesignation = $this->mbStrPad($langs->tr("Designation"), $lineDescMaxLength, ' ', STR_PAD_RIGHT);
-						$strHeaderQty = $this->mbStrPad($langs->tr("Qty"), 4, ' ', STR_PAD_LEFT);
-						$strHeaderUnitPrice = $this->mbStrPad($langs->tr("UnitPriceShort"), 8, ' ', STR_PAD_LEFT);
-						$strHeaderTotalTTC = $this->mbStrPad($langs->tr("TotalTTCCourt"), 8, ' ', STR_PAD_LEFT);
-						$strHeaderTax = $this->mbStrPad('T', 3, ' ', STR_PAD_LEFT);
-						$spacestoadd = $nbcharactbyline - mb_strlen($strHeaderDesignation, 'UTF-8') - mb_strlen($strHeaderQty, 'UTF-8') - mb_strlen($strHeaderUnitPrice, 'UTF-8') - mb_strlen($strHeaderTotalTTC, 'UTF-8') - mb_strlen($strHeaderTax, 'UTF-8') - 1;
-						$spaces = str_repeat(' ', $spacestoadd > 0 ? $spacestoadd : 0);
-						$this->printer->text($strHeaderDesignation.$spaces.$strHeaderQty.$strHeaderUnitPrice.$strHeaderTotalTTC.$strHeaderTax."\n");
+						// Each header is cut to its column minus the separating space.
+						$headerCell = function ($label, $width) {
+							return $this->padNumber(mb_substr($label, 0, $width - 1, 'UTF-8'), $width);
+						};
+						$strHeaderRight = $headerCell($langs->tr("Total"), self::RECEIPT_COL_PRICE).$headerCell('T', self::RECEIPT_COL_TAX);
+						if (!$twoLines) {
+							$strHeaderRight = $headerCell($langs->tr("Qty"), self::RECEIPT_COL_QTY).$headerCell($langs->tr("UnitPriceShort"), self::RECEIPT_COL_PRICE).$strHeaderRight;
+						}
+						$nameWidth = max(1, min($lineDescMaxLength, $nbcharactbyline - mb_strlen($strHeaderRight, 'UTF-8')));
+						$strHeaderDesignation = $this->mbStrPad($langs->tr("Designation"), $nameWidth, ' ', STR_PAD_RIGHT);
+						$spaces = str_repeat(' ', max(0, $nbcharactbyline - $nameWidth - mb_strlen($strHeaderRight, 'UTF-8')));
+						$this->printer->text($strHeaderDesignation.$spaces.$strHeaderRight."\n");
 						break;
 					case 'DOL_PRINT_OBJECT_LINES':
 						$tva_map = array();
 						$tva_index = 0;
 						foreach ($object->lines as $line) {
-							if (is_null($tva_map[$line->tva_tx])) {
+							if (!isset($tva_map[$line->tva_tx])) {
 								$tva_index++;
+								$tva_map[$line->tva_tx] = $tva_index;
 							}
-							$tva_map[$line->tva_tx] = $tva_index;
 							if ($line->fk_product) {
 								$line->fetch_product();
-								$strProductLabel = $this->mbStrPad($line->product_label, $lineDescMaxLength, ' ', STR_PAD_RIGHT);
-								$strQty = $this->mbStrPad($line->qty, 4, ' ', STR_PAD_LEFT);
+								// Unit of the line, else of the product: TakePOS doesn't store it
+								// on the lines it creates.
+								$unit = '';
+								if (!empty($line->fk_unit)) {
+									$unit = (string) $line->getLabelOfUnit('short', $langs, 1);
+								} elseif (!empty($line->product) && !empty($line->product->fk_unit)) {
+									$unit = (string) $line->product->getLabelOfUnit('short', $langs, 1);
+								}
 								// Prix de la ligne, pas le prix catalogue : un prix saisi à la main (produit à prix
 								// libre, prix modifié) imprimait 0,00 ou l'ancien prix, et sans Multiprix
 								// multiprices_ttc est vide, donc PU toujours vide.
-								$strUnitPrice = $this->mbStrPad(price(takeposconnectorLineUnitPriceTtc($line)), 8, ' ', STR_PAD_LEFT);
-								$strPrice = $this->mbStrPad(price($line->total_ttc), 8, ' ', STR_PAD_LEFT);
-								$strTax = $this->mbStrPad($tva_map[$line->tva_tx], 3, ' ', STR_PAD_LEFT);
-								$spacestoadd = $nbcharactbyline - mb_strlen($strProductLabel, 'UTF-8') - mb_strlen($strQty, 'UTF-8') - mb_strlen($strUnitPrice, 'UTF-8') - mb_strlen($strPrice, 'UTF-8') - mb_strlen($strTax, 'UTF-8') - 1 ;
-								$spaces = str_repeat(' ', $spacestoadd > 0 ? $spacestoadd : 0);
-								$this->printer->text($strProductLabel.$spaces.$strQty.$strUnitPrice.$strPrice.$strTax."\n");
+								$this->printReceiptLine($line->product_label, $line->qty, takeposconnectorLineUnitPriceTtc($line), $line->total_ttc, $tva_map[$line->tva_tx], ($unit === '-1' ? '' : $unit), $nbcharactbyline, $lineDescMaxLength, $twoLines);
 							} else {
-								$strLineDesc = mb_substr($line->desc, 0, $lineDescMaxLength, 'UTF-8');
-								$spacestoadd = $nbcharactbyline - mb_strlen($strLineDesc, 'UTF-8') - mb_strlen((string) $line->qty, 'UTF-8') - 10 - 1;
-								$spaces = str_repeat(' ', $spacestoadd > 0 ? $spacestoadd : 0);
-								$this->printer->text($strLineDesc.$spaces.$line->qty.' '.$this->mbStrPad(price($line->total_ttc), 11, ' ', STR_PAD_LEFT).'  '.$tva_map[$line->tva_tx]."\n");
+								$this->printReceiptLine($line->desc, $line->qty, takeposconnectorLineUnitPriceTtc($line), $line->total_ttc, $tva_map[$line->tva_tx], '', $nbcharactbyline, $lineDescMaxLength, $twoLines);
 							}
 						}
 						break;
