@@ -56,7 +56,7 @@ DIRECTPRINTWHB_TPPRINTERID = Tipo
 TAKEPOS_TEMPLATE_TO_USE_FOR_INVOICES = Plantilla a utilizar para los tickets
 TAKEPOS_INVOICE_LINE_DESC_MAX_LENGTH = Longitud máxima del nombre del producto
 RECEIPT_PRINTER_TWO_LINES = Líneas de producto en dos líneas
-TakeposconnHelpReceiptTwoLines = No: una línea por artículo (nombre, cantidad, precio unitario, total). Sí: el nombre solo comparte su línea con el total, por lo que puede ser más largo en un ticket estrecho; si la cantidad no es 1, una segunda línea da el detalle, p. ej. "0,452 kg x 24,90/kg" o "3 x 1,10".
+TakeposconnHelpReceiptTwoLines = No: una línea por artículo (nombre, cantidad, precio unitario, total). Sí: los artículos por unidad quedan en una línea (nombre, cantidad, total) con más espacio para el nombre; un artículo pesado tiene una segunda línea con el detalle, p. ej. "0,452 Kg x 24,90/Kg".
 RECEIPT_PRINTER_NB_CHARACT_BY_LINE = Número de caracteres por línea
 
 # Hardware connection status indicators (topnav)

@@ -126,6 +126,8 @@ class dolReceiptPrinter extends Printer
 	 * up to "999,99" (6) + 1 space, VAT code. Wider values overflow into the name column.
 	 */
 	const RECEIPT_COL_QTY = 7;
+	/** Two-line layout: count of a non-weighed item, up to 99 (wider overflows into the name). */
+	const RECEIPT_COL_COUNT = 4;
 	const RECEIPT_COL_PRICE = 7;
 	const RECEIPT_COL_TAX = 2;
 
@@ -657,11 +659,32 @@ class dolReceiptPrinter extends Printer
 	}
 
 	/**
+	 * Type of a unit (weight, size, qty...) from the units dictionary, cached.
+	 *
+	 * @param	int		$fkUnit		Unit id (c_units.rowid)
+	 * @return	string				Unit type, '' if unknown
+	 */
+	private function unitType($fkUnit)
+	{
+		static $cache = array();
+		$fkUnit = (int) $fkUnit;
+		if (!isset($cache[$fkUnit])) {
+			$cache[$fkUnit] = '';
+			$resql = $this->db->query("SELECT unit_type FROM ".$this->db->prefix()."c_units WHERE rowid = ".$fkUnit);
+			if ($resql && ($obj = $this->db->fetch_object($resql))) {
+				$cache[$fkUnit] = (string) $obj->unit_type;
+			}
+		}
+		return $cache[$fkUnit];
+	}
+
+	/**
 	 * Print one product/free line of the receipt, in the layout chosen for the terminal.
 	 *
 	 * One line:   name, quantity, unit price, total, VAT code.
-	 * Two lines:  name, total, VAT code; then, when the quantity is not 1, a detail line
-	 *             "  0,452 kg x 24,90/kg" (unit of the product) or "  3 x 1,10".
+	 * Two lines:  name, count, total, VAT code, on one line for an item sold by the
+	 *             piece; a weighed item leaves the count empty and gets a detail line
+	 *             "  0,452 Kg x 24,90/Kg".
 	 *
 	 * @param	string	$label				Product label or line description
 	 * @param	float	$qty				Quantity
@@ -669,18 +692,21 @@ class dolReceiptPrinter extends Printer
 	 * @param	float	$totalTtc			Total incl. tax of the line
 	 * @param	string	$taxCode			VAT code printed in the last column
 	 * @param	string	$unit				Short unit label ('' if none)
+	 * @param	bool	$weighed			Sold by weight (or by a decimal quantity)
 	 * @param	int		$nbcharactbyline	Characters per line
 	 * @param	int		$lineDescMaxLength	Max length of the name
 	 * @param	bool	$twoLines			Two-line layout
 	 * @return	void
 	 */
-	private function printReceiptLine($label, $qty, $unitPrice, $totalTtc, $taxCode, $unit, $nbcharactbyline, $lineDescMaxLength, $twoLines)
+	private function printReceiptLine($label, $qty, $unitPrice, $totalTtc, $taxCode, $unit, $weighed, $nbcharactbyline, $lineDescMaxLength, $twoLines)
 	{
 		$label = strip_tags(htmlspecialchars_decode((string) $label));
 		$label = trim(preg_replace('/\s+/u', ' ', $label));
 		$right = $this->padNumber(price($totalTtc), self::RECEIPT_COL_PRICE).$this->padNumber($taxCode, self::RECEIPT_COL_TAX);
 		if (!$twoLines) {
 			$right = $this->padNumber($this->formatQty($qty), self::RECEIPT_COL_QTY).$this->padNumber(price($unitPrice), self::RECEIPT_COL_PRICE).$right;
+		} else {
+			$right = $this->padNumber($weighed ? '' : $this->formatQty($qty), self::RECEIPT_COL_COUNT).$right;
 		}
 		// $right starts with a space (padNumber), which separates it from the name.
 		$nameWidth = max(1, min($lineDescMaxLength, $nbcharactbyline - mb_strlen($right, 'UTF-8')));
@@ -688,7 +714,7 @@ class dolReceiptPrinter extends Printer
 		$spaces = str_repeat(' ', max(0, $nbcharactbyline - $nameWidth - mb_strlen($right, 'UTF-8')));
 		$this->printer->text($name.$spaces.$right."\n");
 
-		if ($twoLines && (float) $qty != 1) {
+		if ($twoLines && $weighed) {
 			$detail = '  '.$this->formatQty($qty).($unit !== '' ? ' '.$unit : '').' x '.price($unitPrice).($unit !== '' ? '/'.$unit : '');
 			$this->printer->text(mb_substr($detail, 0, $nbcharactbyline, 'UTF-8')."\n");
 		}
@@ -801,7 +827,7 @@ class dolReceiptPrinter extends Printer
 		// Two-line layout: quantity and unit price go on a second line, the name only shares
 		// its line with the total and the VAT code.
 		$twoLines = (bool) takeposconnectorGetConf('RECEIPT_PRINTER_TWO_LINES', $terminal);
-		$fixedColumns = ($twoLines ? 0 : self::RECEIPT_COL_QTY + self::RECEIPT_COL_PRICE) + self::RECEIPT_COL_PRICE + self::RECEIPT_COL_TAX;
+		$fixedColumns = ($twoLines ? self::RECEIPT_COL_COUNT : self::RECEIPT_COL_QTY + self::RECEIPT_COL_PRICE) + self::RECEIPT_COL_PRICE + self::RECEIPT_COL_TAX;
 		$lineDescMaxLength = min((int) $lineDescMaxLength, max(1, $nbcharactbyline - $fixedColumns));
 
 		$socid = getDolGlobalInt('CASHDESK_ID_THIRDPARTY' . $terminal);
@@ -855,7 +881,9 @@ class dolReceiptPrinter extends Printer
 							return $this->padNumber(mb_substr($label, 0, $width - 1, 'UTF-8'), $width);
 						};
 						$strHeaderRight = $headerCell($langs->tr("Total"), self::RECEIPT_COL_PRICE).$headerCell('T', self::RECEIPT_COL_TAX);
-						if (!$twoLines) {
+						if ($twoLines) {
+							$strHeaderRight = $headerCell($langs->tr("Qty"), self::RECEIPT_COL_COUNT).$strHeaderRight;
+						} else {
 							$strHeaderRight = $headerCell($langs->tr("Qty"), self::RECEIPT_COL_QTY).$headerCell($langs->tr("UnitPriceShort"), self::RECEIPT_COL_PRICE).$strHeaderRight;
 						}
 						$nameWidth = max(1, min($lineDescMaxLength, $nbcharactbyline - mb_strlen($strHeaderRight, 'UTF-8')));
@@ -875,18 +903,16 @@ class dolReceiptPrinter extends Printer
 								$line->fetch_product();
 								// Unit of the line, else of the product: TakePOS doesn't store it
 								// on the lines it creates.
-								$unit = '';
-								if (!empty($line->fk_unit)) {
-									$unit = (string) $line->getLabelOfUnit('short', $langs, 1);
-								} elseif (!empty($line->product) && !empty($line->product->fk_unit)) {
-									$unit = (string) $line->product->getLabelOfUnit('short', $langs, 1);
-								}
+								$unitObject = !empty($line->fk_unit) ? $line : (!empty($line->product->fk_unit) ? $line->product : null);
+								$unit = $unitObject ? (string) $unitObject->getLabelOfUnit('short', $langs, 1) : '';
+								// Weighed: unit of the weight type (kg, g...), or a decimal quantity.
+								$weighed = ($unitObject && $this->unitType($unitObject->fk_unit) == 'weight') || (float) $line->qty != floor((float) $line->qty);
 								// Prix de la ligne, pas le prix catalogue : un prix saisi à la main (produit à prix
 								// libre, prix modifié) imprimait 0,00 ou l'ancien prix, et sans Multiprix
 								// multiprices_ttc est vide, donc PU toujours vide.
-								$this->printReceiptLine($line->product_label, $line->qty, takeposconnectorLineUnitPriceTtc($line), $line->total_ttc, $tva_map[$line->tva_tx], ($unit === '-1' ? '' : $unit), $nbcharactbyline, $lineDescMaxLength, $twoLines);
+								$this->printReceiptLine($line->product_label, $line->qty, takeposconnectorLineUnitPriceTtc($line), $line->total_ttc, $tva_map[$line->tva_tx], ($unit === '-1' ? '' : $unit), $weighed, $nbcharactbyline, $lineDescMaxLength, $twoLines);
 							} else {
-								$this->printReceiptLine($line->desc, $line->qty, takeposconnectorLineUnitPriceTtc($line), $line->total_ttc, $tva_map[$line->tva_tx], '', $nbcharactbyline, $lineDescMaxLength, $twoLines);
+								$this->printReceiptLine($line->desc, $line->qty, takeposconnectorLineUnitPriceTtc($line), $line->total_ttc, $tva_map[$line->tva_tx], '', ((float) $line->qty != floor((float) $line->qty)), $nbcharactbyline, $lineDescMaxLength, $twoLines);
 							}
 						}
 						break;
