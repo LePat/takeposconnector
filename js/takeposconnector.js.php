@@ -528,6 +528,7 @@ function WebSocketWeigh(options) {
 			}
 			if (response.type == 'RECORD_02' && currentStateClient == ClientStates.REQUESTED_WEIGHING_SCALE) {
 				currentWeight = response.data.weight;
+				tpcPublierPoids(currentWeight, true);
 				currentStateClient = ClientStates.WAITING_FOR_COMMAND;
 				console.log(currentStateClient);
 				tpcLivrerPoids(currentWeight, false);
@@ -625,6 +626,60 @@ var globalWeightStable = false;
 var globalWeightTime = 0;
 var tpcAttentesPoids = [];
 
+// Pesée en cours (askForWeight) : prix au kg reçu de TakePOS, null hors pesée.
+var tpcPeseeCourante = null;
+
+/**
+ * Publish the weight read on the scale for other modules (e.g. TakePOSCustomerDisplay shows it on
+ * the customer screen, like the original software of POS-scales): CustomEvent 'tpc:weight' on
+ * window. detail = {weight, stable, weighing, unitPrice, weightText, unitPriceText, priceText};
+ * unitPrice and the *Text amounts are only set during a weighing (askForWeight). Formatting uses
+ * the user's decimal separator and currency. Sent at every reading: listeners throttle.
+ */
+function tpcPublierPoids(poids, stable) {
+	var w = parseFloat(poids);
+	if (isNaN(w)) {
+		return;
+	}
+	var detail = {
+		weight: w,
+		stable: !!stable,
+		weighing: tpcPeseeCourante !== null,
+		unitPrice: null,
+		weightText: tpcFormaterNombre(w, 3) + ' kg',
+		unitPriceText: '',
+		priceText: ''
+	};
+	if (tpcPeseeCourante && tpcPeseeCourante.unitPrice > 0) {
+		var prix = tpcPeseeCourante.unitPrice;
+		detail.unitPrice = prix;
+		detail.unitPriceText = tpcFormaterNombre(prix, 2) + ' ' + TPC_DEVISE + '/kg';
+		if (w > 0) {
+			// Même arrondi que la balance et que le prix libre (prix TTC x poids).
+			detail.priceText = tpcFormaterNombre(Math.round(Number((prix * w * 100).toFixed(6))) / 100, 2) + ' ' + TPC_DEVISE;
+		}
+	}
+	try {
+		window.dispatchEvent(new CustomEvent('tpc:weight', { detail: detail }));
+	} catch (e) {
+		console.log('tpc:weight', e);
+	}
+}
+
+function tpcDebutPesee(unitPrice) {
+	tpcPeseeCourante = { unitPrice: parseFloat(unitPrice) || 0 };
+	if (globalWeight !== null) {
+		tpcPublierPoids(globalWeight, globalWeightStable);
+	}
+}
+
+function tpcFinPesee() {
+	tpcPeseeCourante = null;
+	if (globalWeight !== null) {
+		tpcPublierPoids(globalWeight, globalWeightStable);
+	}
+}
+
 // Réévalue les pesées en attente (askForWeight, flux continu) ; chacune renvoie true une fois conclue.
 function tpcSignalerPoids() {
 	tpcAttentesPoids = tpcAttentesPoids.filter(function (verifier) {
@@ -648,6 +703,7 @@ webSocketWeight = new WebSocketWeigh({
 			console.log("onUpdate: " + weight + " is stable: " + stable);
 		}
 		tpcSignalerPoids();
+		tpcPublierPoids(weight, stable);
 	},
 });
 tpcAppareils['scale'] = webSocketWeight;
@@ -670,10 +726,15 @@ var currentErrorCallback = null;
 
 function askForWeight(unitPrice, callback, errorCallback) {
 	currentStateClient = ClientStates.SENDING_UNITPRICE_BEFORE_WEIGHING;
-	currentCallback = callback;
+	tpcDebutPesee(unitPrice);
+	currentCallback = function (poids) {
+		tpcFinPesee();
+		callback(poids);
+	};
 	// Core's callers (WeighingScale) only log the error to the console: the cashier would
 	// see nothing happen. Always show it, then hand it to the caller.
 	currentErrorCallback = function (errorMessage) {
+		tpcFinPesee();
 		tpcAvertir(errorMessage);
 		if (typeof errorCallback === 'function') {
 			errorCallback(errorMessage);
@@ -745,11 +806,13 @@ var TPC_POIDS_FRAIS_MS = 1000;
 function askForWeight(unitPrice, callback, errorCallback) {
 	// Comme pour Dialog-06 : le core ne fait que journaliser l'erreur, on l'affiche toujours.
 	var erreur = function (message) {
+		tpcFinPesee();
 		tpcAvertir(message);
 		if (typeof errorCallback === 'function') {
 			errorCallback(message);
 		}
 	};
+	tpcDebutPesee(unitPrice);
 	if (webSocketWeight === undefined || webSocketWeight.readyState() !== WebSocket.OPEN) {
 		erreur(<?php echo json_encode($langs->transnoentitiesnoconv('TPCScaleNotConnected')); ?>);
 		return;
@@ -759,6 +822,7 @@ function askForWeight(unitPrice, callback, errorCallback) {
 		var frais = (Date.now() - globalWeightTime) < TPC_POIDS_FRAIS_MS;
 		// Poids nul refusé : invoice.php supprimerait la ligne (bouton "Poids") ou en ajouterait une vide.
 		if (frais && globalWeightStable && parseFloat(globalWeight) > 0) {
+			tpcFinPesee();
 			callback(globalWeight);
 			return true;
 		}

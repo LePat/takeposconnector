@@ -2,6 +2,7 @@
 
 ## 2.1
 
+- Weighing scale: the weight read on the scale is published to other modules as a `tpc:weight` browser event (weight, stability, and during a weighing the price per kg and the price), e.g. for a customer display showing the live weight on the customer screen (TakePOSCustomerDisplay).
 - Security: the module script loaded by TakePOS (WebSocket URLs with the Webapp-Hardware-Bridge token, hardware setup) was served without login: anyone reaching the server could read the token. It now requires a logged-in user with the TakePOS right.
 - Fix: saving a terminal in the TakePOS setup (core page) no longer breaks receipt printing on that terminal. The core page saves -1 (its empty choice) in the per-terminal receipt template when the terminal had none; the module took it as the template to use, printed with a template that doesn't exist and showed "Example" on its terminal tab. -1 now means "inherit the common value".
 - Setup: warns when some TakePOS hook contexts of the module are not registered (module updated without being reactivated), which silently disables the related features.
