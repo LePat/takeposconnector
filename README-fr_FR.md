@@ -2,150 +2,178 @@
 
 ## Fonctionnalités
 
-La fonction principale du module **TakePOSConnector** est de permettre à **TakePOS** de piloter
-le matériel de caisse suivant :
+Le module TakePOSConnector permet à TakePOS d'utiliser le matériel de la caisse :
 - balance
-- imprimante thermique
+- imprimante ticket thermique
 - afficheur client
 - tiroir-caisse
 
-Il prend en charge plusieurs transports/protocoles pour dialoguer avec ce matériel :
-- **Protocole Dialog-06**, pour les balances qui nécessitent un échange requête/réponse
-  explicite (poids + prix unitaire) plutôt qu'un flux de poids continu.
-- **Transmission continue du poids** (protocoles de balance plus anciens/plus simples).
-- **Imprimantes thermiques ESC/POS** via le Webapp-Hardware-Bridge (WHB), y compris en sortie
-  binaire brute pour les tickets.
+par l'intermédiaire du [Webapp-Hardware-Bridge](https://github.com/LePat/webapp-hardware-bridge) (WHB),
+un petit programme qui tourne sur l'ordinateur de la caisse et que le navigateur joint par WebSockets.
 
-Autres fonctionnalités :
-- **Configuration par terminal avec héritage** : chaque paramètre (URL WebSocket de la balance
-  et de l'afficheur, connexion imprimante, largeur du ticket, etc.) possède une **valeur
-  commune** partagée par tous les terminaux, et peut optionnellement être **surchargé par
-  terminal** depuis une page de configuration à onglets — inutile de répéter les mêmes réglages
-  sur chaque caisse.
-- **Indicateurs d'état des connexions matériel** dans la barre supérieure de TakePOS (balance,
-  afficheur client, imprimante, tiroir-caisse), avec reconnexion WebSocket automatique.
-  ![Panneau d'état](img/state_panel-fr_FR.png "États des connexions")
-- **Largeur de ticket configurable** (nombre de caractères par ligne), par terminal, pour
-  s'adapter aux imprimantes thermiques étroites (ex. 42 colonnes) plutôt que la largeur par
-  défaut de 48 colonnes.
+### Balance
+
+- **Transmission continue du poids** (la balance envoie son poids en permanence, ex. Dibal, AWH) : le
+  premier poids stable et non nul est utilisé, au clic sur un produit vendu au poids comme avec le
+  bouton « Poids » de TakePOS sur une ligne sélectionnée. Un poids négatif, nul ou instable est refusé
+  avec un message au caissier.
+- **Protocole Checkout-Dialog 02/04** (Bizerba, choisi sur la balance par le débit du port série) : le
+  prix unitaire est envoyé à la balance, qui renvoie le poids. Affiché « Checkout-Dialog 02/04 (Bizerba) »
+  dans la configuration (valeur enregistrée `diag06`). Dialog 06 lui-même (somme de contrôle
+  périodique) n'est pas géré : une balance réglée en Dialog 06 reçoit un message clair.
+- **Produits à prix libre** : un clic sur un produit dont le prix est 0 ouvre une fenêtre qui demande le
+  prix (au kg pour un produit vendu au poids) ; la ligne est ajoutée à ce prix et pesée aussitôt.
+
+### Imprimante ticket et tiroir-caisse
+
+- Tickets ESC/POS générés par Dolibarr et envoyés au WHB, soit vers une imprimante installée dans le
+  système (`/printer`), soit vers une imprimante sur port série (`/serial/<TYPE>`).
+- Choix du modèle de ticket (modèles du module Imprimantes Tickets du core), de la largeur du ticket
+  (caractères par ligne) et de la longueur du nom des produits, par terminal.
+- Lignes produit sur une ligne (nom, quantité, prix unitaire, total) ou sur deux lignes : les articles
+  à l'unité restent sur une ligne avec plus de place pour le nom, les articles pesés ont une ligne de
+  détail « 0,452 Kg x 24,90/Kg ». Les quantités et les montants ne sont jamais coupés.
+- Les erreurs d'impression sont affichées au caissier (imprimante non connectée, imprimante introuvable
+  pour le WHB, session expirée, erreur serveur) ; une impression ratée n'est ni comptée (compteur de
+  duplicata) ni enregistrée.
+
+### Afficheur client
+
+- Afficheur client série deux lignes : produit, prix et total, accents translittérés.
+
+### Configuration
+
+- **Configuration par terminal avec héritage** : chaque réglage a une valeur commune à tous les
+  terminaux, modifiable par terminal depuis une page de configuration à onglets.
+- **Bouton « Vérifier avec le WHB »** : depuis le navigateur de la caisse, indique pour l'imprimante, la
+  balance et l'afficheur client si le canal configuré existe dans le WHB lancé, si un port ou une
+  imprimante est choisi et branché, ou pourquoi le WHB est injoignable.
+- **Jeton du WHB** (commun, modifiable par terminal), pour un WHB dont l'authentification est activée.
+- **Indicateurs d'état des connexions** dans la barre du haut de TakePOS (balance, afficheur client,
+  imprimante, tiroir-caisse), avec reconnexion automatique des WebSockets.
+![Panneau d'état](img/state_panel-fr_FR.png "États des connexions")
 
 ## Compatibilité
 
-**Dolibarr >= 24.0.1 est requis pour la balance et l'afficheur client via le
-Webapp-Hardware-Bridge (WHB).** Le core n'a introduit le routage WHB pour ces deux
-équipements qu'en version 24.0.1 (`TAKEPOS_CONNECTOR_TO_WHB_SCALE` /
-`TAKEPOS_CONNECTOR_TO_WHB_CUSTOMER_DISPLAY`). Sur toute version antérieure, TakePOS ne dispose
-d'aucun mécanisme de ce type dans le core — la balance et l'afficheur client font toujours un
-appel HTTP direct vers `TAKEPOS_PRINT_SERVER`, quelle que soit la configuration de ce module,
-sans possibilité d'activer la voie WHB/WebSocket.
+- **Dolibarr >= 24.0.1** (exigé par le module) : TakePOS ne fait passer la balance et l'afficheur
+  client par le WHB que depuis la 24.0.1 (`TAKEPOS_CONNECTOR_TO_WHB_SCALE` /
+  `TAKEPOS_CONNECTOR_TO_WHB_CUSTOMER_DISPLAY`).
+- **Webapp-Hardware-Bridge >= 1.0.3** ([LePat/webapp-hardware-bridge](https://github.com/LePat/webapp-hardware-bridge)),
+  dont la configuration neuve déclare déjà les types utilisés par défaut par ce module. La version
+  d'origine d'[imTigger](https://github.com/imTigger/webapp-hardware-bridge) n'est plus maintenue.
+- PHP >= 7.2.
 
-L'imprimante thermique et le tiroir-caisse via WHB ne dépendent pas de ce routage et
-fonctionnent aussi sur des versions antérieures de Dolibarr.
+## Configuration
 
-## Prérequis
+### 1. Webapp-Hardware-Bridge, sur chaque ordinateur de caisse
 
-- le **New TakePOS Connector PHP** pour utiliser le protocole balance "$", l'imprimante
-  thermique, le tiroir-caisse et l'afficheur client
-- le **Webapp-Hardware-Bridge** pour utiliser la transmission continue du poids ou le protocole
-  Dialog-06 pour la balance, l'imprimante thermique ESC-POS, l'afficheur client et le
-  tiroir-caisse
+Installez le WHB depuis ses [versions publiées](https://github.com/LePat/webapp-hardware-bridge/releases)
+et ouvrez son interface web (`http://127.0.0.1:12212`). Une configuration neuve déclare :
 
-## Configuration du module
+| Type | WebSocket | Matériel à choisir dans le WHB |
+|---|---|---|
+| `INVOICE` | `/printer` | imprimante ticket installée dans le système |
+| `WEIGH` | `/serial/WEIGH` | port série de la balance |
+| `DISPLAY` | `/serial/DISPLAY` | port série de l'afficheur client |
+| `TICKET` | `/serial/TICKET` | port série d'une imprimante ticket série |
 
-#### Configuration générale
+Choisissez l'imprimante et les ports série réellement utilisés ; les autres peuvent rester vides.
 
-- Installer le module takeposconnector depuis : <https://github.com/LePat/takeposconnector>
-- Activer le module takeposconnector.
-- Ajouter le paramètre `TAKEPOS_PRINT_METHOD`, valeur = `takeposconnector`
-- Définir le serveur d'impression en ajoutant le paramètre `TAKEPOS_PRINT_SERVER`, valeur =
-  `http://localhost:12212`
-- Activer l'afficheur client en ajoutant le paramètre `TAKEPOS_CUSTOMER_DISPLAY`, valeur = `1`
-- Activer la balance en ajoutant le paramètre `TAKEPOS_WEIGHING_SCALE`, valeur = `1`
+### 2. TakePOS
 
-#### Utilisation du New TakePOS Connector PHP
+TakePOS ne propose pas cette méthode d'impression dans ses pages de configuration : ajoutez ces
+constantes dans Configuration > Divers :
 
-Il écoute les requêtes HTTP sur le port 12212.
+- `TAKEPOS_PRINT_METHOD` = `takeposconnector`
+- `TAKEPOS_PRINT_SERVER` = `http://127.0.0.1:12212` (une URL complète)
 
-Installer le New TakePOS Connector PHP depuis :
-<https://github.com/andreubisquerra/TakePOS-connector-PHP>
+Activez le module **Imprimantes Tickets** du core : ses modèles de ticket sont utilisés par ce module.
 
-Il doit fonctionner avec la configuration générale ci-dessus, le module takeposconnector
-utilisant par défaut le New TakePOS Connector PHP :
-- `/print/index.php` est ajouté à l'URL (`TAKEPOS_PRINT_SERVER`) pour se connecter à
-  l'imprimante
-- `/print/drawer.php` est ajouté à l'URL (`TAKEPOS_PRINT_SERVER`) pour se connecter au
-  tiroir-caisse
-- `/display/index.php` est ajouté à l'URL (`TAKEPOS_PRINT_SERVER`) pour se connecter à
-  l'afficheur client
-- `/scale/index.php` est ajouté à l'URL (`TAKEPOS_PRINT_SERVER`) pour se connecter à la balance
+Puis, dans la configuration de TakePOS, onglet Reçu, activez **échelle de poids** (la balance) et/ou
+**Affichage client** si la caisse en a (ces deux options n'apparaissent qu'une fois les deux
+constantes ci-dessus ajoutées).
 
-#### Utilisation du Webapp-Hardware-Bridge
+### 3. Ce module (Configuration > Modules > TakePOSConnector)
 
-Il ouvre des WebSockets sur le port 12212.
+Activez le module, puis dans sa page de configuration (onglet commun, et un onglet par terminal pour ce
+qui diffère) :
 
-Installer le Webapp-Hardware-Bridge (WHB) depuis :
-<https://github.com/LePat/webapp-hardware-bridge>
+- **Balance** : « Router la balance via WHB » activé, WebSocket `ws://127.0.0.1:12212/serial/WEIGH`,
+  protocole (« NONE » = transmission continue du poids, ou Checkout-Dialog 02/04). « Activer les unités
+  de produit » doit être activé, et les produits vendus au poids doivent avoir l'unité KG.
+- **Afficheur client** : « Router l'afficheur client via WHB » activé, WebSocket
+  `ws://127.0.0.1:12212/serial/DISPLAY`.
+- **Imprimante** : hôte `127.0.0.1`, port `12212`, nom de la WebSocket selon le branchement de
+  l'imprimante :
+  - `/printer` (par défaut) : imprimante installée dans le système (USB, réseau...). Le ticket est
+    envoyé en JSON `{type, raw_content}` et le WHB l'imprime sur l'imprimante système associée au type
+    (`INVOICE` par défaut) ;
+  - `/serial/<TYPE>` : imprimante sur un port série déclaré dans le WHB, les octets ESC/POS bruts sont
+    envoyés tels quels ;
+  - `/posprinter` : tests dans la whb-console du WHB (ticket affiché en HTML).
+- Modèle de ticket, largeur du ticket, longueur du nom des produits et lignes produit sur deux lignes.
+- Jeton du WHB, seulement si l'authentification est activée dans le WHB.
 
-Configurer takeposconnector pour que TakePOS utilise le WHB :
-- Webservice de la balance : `ws://127.0.0.1:12212/serial/WEIGH` (ou
-  `ws://127.0.0.1:12212/takepos` pour des tests)
-- Webservice de l'afficheur client : `ws://127.0.0.1:12212/serial/DISPLAY` (pour le tester dans
-  la console WHB, lancer la commande `socat` et la configurer dans l'interface graphique du
-  WHB)
-- Imprimante thermique, pour chaque terminal défini dans TakePOS :
-  - utilisation du SSL pour les WebSockets
-  - nom d'hôte (`DIRECTPRINTWHB_IPADDRESS`) : `127.0.0.1`
-  - port TCP (`DIRECTPRINTWHB_PORT`) : `12212`
-  - nom du WebSocket (`DIRECTPRINTWHB_PRINTER_SERVICE_NAME`), selon le raccordement de l'imprimante :
-    - `/printer` (par défaut) : imprimante installée dans le système (USB, réseau…). Le ticket est envoyé en
-      JSON `{type, raw_content}` et le WHB l'imprime sur l'imprimante système associée au type ci-dessous
-    - `/serial/<TYPE>` : imprimante sur un port série déclaré dans le WHB. Les octets ESC/POS sont envoyés tels quels
-    - `/posprinter` : tests dans la console WHB (ticket rendu en HTML)
-  - type (`DIRECTPRINTWHB_TPPRINTERID`), utilisé seulement avec `/printer` : type d'imprimante déclaré dans le WHB
-    (`INVOICE` par défaut)
+Cliquez ensuite sur **Vérifier avec le WHB** depuis le navigateur de la caisse.
 
-#### Utilisation du TakePOS Connector Java
+Avec Dolibarr en HTTPS, les navigateurs acceptent normalement les WebSockets `ws://127.0.0.1`. Si le WHB
+tourne sur un autre ordinateur (imprimante partagée...), utilisez WSS, un jeton et les origines
+autorisées du WHB : voir sa
+[configuration](https://github.com/LePat/webapp-hardware-bridge/blob/master/CONFIGURATION.md).
 
-Il écoute les requêtes HTTP sur le port 8111.
+### Capture d'écran de la configuration du module TakePOSConnector
 
-Installer le TakePOS Connector Java depuis :
-<https://github.com/andreubisquerra/TakePOS-Connector-Java>
+![Capture takeposconnector](img/setup-fr_FR.png "TakeposConnector")
 
-Dans ce cas, changer la valeur du paramètre `TAKEPOS_PRINT_SERVER` pour `localhost` ou
-`127.0.0.1` ; l'URL est filtrée avec `FILTER_VALIDATE_URL` pour déterminer si elle est complète
-ou non. Si elle ne l'est pas, elle sera complétée ainsi :
-`http://<TAKEPOS_PRINT_SERVER>:8111/print`. Seule l'imprimante est gérée dans ce cas.
+> Note : cette capture est antérieure à la page de configuration à onglets par terminal et doit être
+> refaite.
 
-#### Capture d'écran de la configuration du module TakePOSConnector
+## Mise à jour du module
 
-![Capture d'écran takeposconnector](img/setup-fr_FR.png "TakeposConnector")
+Après l'installation d'une nouvelle version, **désactivez puis réactivez le module** (Configuration >
+Modules) : une nouvelle version peut se brancher sur de nouvelles pages de TakePOS, qui ne sont
+enregistrées qu'à l'activation. La page de configuration affiche un avertissement tant que certaines
+manquent. Les réglages sont conservés.
 
-> Note : cette capture d'écran est antérieure à la page de configuration à onglets par
-> terminal et doit être mise à jour.
+## Dépannage
+
+- **Matériel affiché déconnecté dans la barre du haut de TakePOS** : cliquez sur « Vérifier avec le
+  WHB » dans la configuration du module, depuis le navigateur de la caisse. Un canal série sans port
+  choisi dans le WHB reste fermé.
+- **« Ticket non imprimé : ... »** : le message donne la raison (imprimante non connectée au WHB, aucune
+  imprimante pour le type, modèle de ticket vide, session expirée).
+- **La pesée ne fait rien** : vérifiez que le produit a l'unité KG (« Activer les unités de produit »),
+  et l'option « Balance » de TakePOS.
+- **Rien ne change après une mise à jour** : désactivez puis réactivez le module.
+
+## Autres connecteurs
+
+Le module sait aussi piloter les anciens connecteurs, qui reçoivent des requêtes HTTP au lieu de
+WebSockets :
+
+- [New TakePOS Connector PHP](https://github.com/andreubisquerra/TakePOS-connector-PHP) (port 12212,
+  protocole balance « $ », imprimante, tiroir-caisse, afficheur client) : il ajoute `/print/index.php`,
+  `/print/drawer.php`, `/display/index.php` et `/scale/index.php` à `TAKEPOS_PRINT_SERVER`. Utilisé quand
+  « Router ... via WHB » est désactivé.
+- [TakePOS Connector Java](https://github.com/andreubisquerra/TakePOS-Connector-Java) (port 8111,
+  imprimante seulement) : mettez `TAKEPOS_PRINT_SERVER` à `localhost` ou `127.0.0.1` ; une valeur qui
+  n'est pas une URL complète devient `http://<TAKEPOS_PRINT_SERVER>:8111/print`.
 
 ## Crédits
 
-Ce module est un fork du module Dolibarr d'origine
-[TakePOS-Connector](https://github.com/andreubisquerra/TakePOS-Connector) d'Andreu Bisquerra,
-désormais maintenu de façon indépendante. Les mentions de copyright d'origine sont conservées
-dans les fichiers sources concernés.
+Ce module est un fork du module Dolibarr
+[TakePOS-Connector](https://github.com/andreubisquerra/TakePOS-Connector) d'origine d'Andreu Bisquerra,
+maintenu désormais de façon indépendante. Les mentions de copyright d'origine sont conservées dans les
+fichiers sources concernés.
 
-## Divers
+## Historique des versions
 
-TakePOS Connector (celui-ci), TakePOS Connector Java et New TakePOS Connector PHP ont des
-usages différents.
-
-D'autres modules externes sont disponibles sur [Dolistore.com](https://www.dolistore.com).
+Voir [ChangeLog.md](ChangeLog.md).
 
 ## Traductions
 
-Les traductions peuvent être complétées manuellement en éditant les fichiers dans les
-répertoires *langs*.
-
-Ce module contient également un exemple de configuration pour Transifex, dans le répertoire
-caché [.tx](.tx), ce qui permet de gérer les traductions via ce service.
-
-Pour plus d'informations, voir la
+Le module est traduit en anglais, français, allemand, espagnol et italien. Les traductions peuvent être
+complétées en modifiant les fichiers du répertoire *langs*. Pour plus d'informations, voir la
 [documentation du traducteur](https://wiki.dolibarr.org/index.php/Translator_documentation).
 
 ## Installation
@@ -191,7 +219,7 @@ configuration :
 
 ```sh
 cd ....../custom
-git clone git@github.com:gitlogin/takeposconnector.git takeposconnector
+git clone https://github.com/LePat/takeposconnector.git takeposconnector
 ```
 
 ### <a name="final_steps"></a>Étapes finales
