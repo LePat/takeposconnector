@@ -1347,8 +1347,18 @@ if (url.includes('/takepos/index.php') || url.includes('/compta/facture/card.php
 	// Envoie un ticket (ou l'ouverture du tiroir) au whb dans le format attendu par le canal configuré.
 	// Renvoie false (message déjà affiché) si rien n'a pu être envoyé.
 	function tpcEnvoyerImpression(b64) {
-		if (!String(b64 || '').trim()) {
+		b64 = String(b64 || '').trim();
+		if (!b64) {
 			tpcAlerte(<?php echo json_encode($langs->transnoentitiesnoconv('TPCPrintFailed', $langs->transnoentitiesnoconv('TPCPrintEmptyReceipt'))); ?>);
+			return false;
+		}
+		// Not a ticket (URL-safe base64): typically the login page after the session
+		// expired (HTTP 200), or a PHP error. The WHB decodes base64 leniently, so on
+		// /printer it would print that HTML as garbage. Same check as core PR #42858.
+		if (!/^[A-Za-z0-9_-]+$/.test(b64)) {
+			console.log('takeposconnector: answer is not a ticket, print canceled');
+			alert(<?php echo json_encode($langs->transnoentitiesnoconv('TPCPrintNotATicket')); ?>);
+			window.location.reload();
 			return false;
 		}
 		if (!printService.isConnected()) {
@@ -1360,7 +1370,7 @@ if (url.includes('/takepos/index.php') || url.includes('/compta/facture/card.php
 				printService.submitRaw(b64);
 			} else {
 				// base64 URL-safe sans remplissage accepté tel quel par le whb (commons-codec).
-				printService.submit({"type": TPC_PRINTER_TYPE, "raw_content": String(b64).trim()});
+				printService.submit({"type": TPC_PRINTER_TYPE, "raw_content": b64});
 			}
 		} catch (e) {
 			tpcAlerte(<?php echo json_encode($langs->transnoentitiesnoconv('TPCPrintFailed', '')); ?> + e.message);

@@ -114,3 +114,4 @@ TPCPrintEmptyReceipt = no se generó ningún ticket (¿plantilla de ticket vací
 TPCPrinterNotConnected = Impresora de tickets no conectada al Webapp-Hardware-Bridge: no se ha enviado nada. Compruebe que el WHB está en marcha y la impresora conectada.
 TPCScaleProtocolDialog = Checkout-Dialog 02/04 (Bizerba)
 TPCScaleDialog06NotSupported = La balanza usa el protocolo Dialog 06 (suma de control), no compatible: configúrela en Dialog 02 o 04 (velocidad del puerto serie) y vuelva a pesar.
+TPCPrintNotATicket = Ticket no impreso: el servidor no devolvió ningún ticket (¿sesión caducada?). La página se recargará, vuelva a imprimir después.

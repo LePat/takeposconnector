@@ -114,3 +114,4 @@ TPCPrintEmptyReceipt = kein Beleg erzeugt (leere Belegvorlage?)
 TPCPrinterNotConnected = Belegdrucker nicht mit der Webapp-Hardware-Bridge verbunden: nichts wurde gesendet. Prüfen Sie, ob die WHB läuft und der Drucker angeschlossen ist.
 TPCScaleProtocolDialog = Checkout-Dialog 02/04 (Bizerba)
 TPCScaleDialog06NotSupported = Die Waage verwendet das Protokoll Dialog 06 (Prüfsumme), das nicht unterstützt wird: Stellen Sie die Waage auf Dialog 02 oder 04 (serielle Geschwindigkeit) ein und wiegen Sie erneut.
+TPCPrintNotATicket = Beleg nicht gedruckt: Der Server hat keinen Beleg zurückgegeben (Sitzung abgelaufen?). Die Seite wird neu geladen, drucken Sie danach erneut.
